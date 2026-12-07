@@ -87,5 +87,6 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 print("UFG_ARCHIVE_MODES_OK")
 PY
 python3 -m zipfile -t "$out/PS5-UFG-Compute-PPSA99276.zip"
-(cd "$out" && sha256sum PS5-UFG-Compute-PPSA99276.zip PS5-UFG-corresponding-source.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
+cp "$root/tools/ufg_transfer.py" "$out/"
+(cd "$out" && sha256sum PS5-UFG-Compute-PPSA99276.zip PS5-UFG-corresponding-source.tar.gz ufg_transfer.py > SHA256SUMS && sha256sum -c SHA256SUMS)
 echo UFG_PRIVATE_TEST_BUNDLE_OK
