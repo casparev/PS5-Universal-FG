@@ -25,3 +25,24 @@ Creates its own Vulkan instance, device and three 1920x1080 RGBA8 images, checks
 The environment used for development lacked Vulkan headers, a usable driver, and the PS5 SDK. The Vulkan source was therefore not compiled or executed. It is not a PS5 ELF. No console integration, swapchain, frame capture or interpolation is implemented, and automatic activation remains disabled. The next step is to compile the standalone Vulkan experiment and validate it in an authorized homebrew renderer before considering console integration.
 
 No proprietary DLL or shader data is included.
+
+
+## Toolchain milestone v0.3
+
+Public SDK v0.50 is pinned to its release archive and SHA-256, as reported by the upstream GitHub release. See [SDK documentation](https://github.com/ps5-payload-dev/sdk) and [release](https://github.com/ps5-payload-dev/sdk/releases/tag/v0.50).
+
+On Ubuntu 24.04 or compatible Linux:
+
+```sh
+sudo apt-get update
+sudo apt-get install clang-18 lld-18 curl unzip make binutils
+bash tools/setup_ps5_sdk.sh "$HOME/ufg-sdk-v0.50"
+export PS5_PAYLOAD_SDK="$HOME/ufg-sdk-v0.50"
+make -C native/ps5
+```
+
+The target is build/UniversalFrameProbe.elf. The executable is only a smoke test of the toolchain and portable arithmetic: no Vulkan, frame capture, game access or installation. Its source was compiled on Linux with GCC, warnings as errors and undefined-behavior sanitizer; the matching Git blob hashes were verified. Output: UFG_SMOKE_OK rgba8_bytes=24883200 synthetic_ms=0.010000. This is not a PS5 binary or hardware result.
+
+The Diagnostic builds workflow builds the standalone Vulkan probe on a Linux software Vulkan driver and attempts SDK cross-compilation in a separate job. A successful cross-compile would provide an untested artifact, not proof of runtime compatibility. Do not autoload it. No PS5 execution or driver integration has been validated. The local development container has no working external GitHub DNS, so it cannot download the SDK itself.
+
+The upstream ps5-mvfg driver is not a generic desktop Vulkan loader. Its archive, module toolchain and platform-specific dependencies require separate validation. No upstream driver code or proprietary assets are included.
