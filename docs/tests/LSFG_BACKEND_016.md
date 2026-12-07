@@ -28,6 +28,8 @@ Omit `--1440p` for the smaller case. The test accepts the observed 3.2.2.0 file 
 
 ## Native build and remaining checks
 
+Commit `3ffe4d0` passed [native adapter compilation](https://github.com/casparev/PS5-Universal-FG/actions/runs/47914200753) and [host and toolchain diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/47914200832). The four-output 1440p run was repeated locally on this commit. CI compiled the LSFG test with public dependencies and had no private shader input.
+
 `bash tools/build_lsfg_backend.sh --ps5-objects /path/to/PS5_VulkanTemplate` builds a static archive with the same backend sources, the pinned PS5 title SDK, Volk and VMA. The local archive contained 14 relocatable objects. The host runner uses the system Vulkan loader. The static archive still needs to be linked into a native title and exercised on the console.
 
 The actual modules require `shaderStorageImageWriteWithoutFormat` in addition to FP16 and extended storage formats. Verify and enable that feature on the title's device before pipeline creation. Test native allocator block sizes, reset, synchronization, image quality and presentation independently. The last hardware evidence remains the five v0.13 diagnostic shaders in Test 015.
