@@ -35,6 +35,18 @@ filesystem to preserve executable and directory modes.
 BFpilot verified all 32 title files by readback and all nine directory modes
 under `/data/homebrew/PPSA99282`. The owner authorized a separate PC-to-console
 transfer of their Steam DLL. Its checksum matched the expected input on the
-console. Manual registration, launch and native LSFG results await owner
-evidence. The independent GitHub build is
+console. The independent GitHub build is
 [47916267524](https://github.com/casparev/PS5-Universal-FG/actions/runs/47916267524).
+
+## Owner hardware result
+
+The owner's photograph of the v0.14 LIVE screen shows
+`LSFG STARTUP TEST PASS - 4 OUTPUTS`. The real backend generated and validated
+four 2560×1440 outputs across two sequences, with a history reset between them.
+The same screen shows PASS for all five diagnostic shader fixtures.
+
+The LIVE benchmark uses the synthetic midpoint generator and labels that mode
+`LSFG OFF`. It showed 946 original and 946 synthetic submissions at 60.00
+total submissions/s, zero pixel errors and 0.244 ms mean GPU dispatch time.
+The selected mode was 59.940 Hz. Scanout and HDMI were N/A. Continuous LSFG
+timing and presentation, and the controller stop/restart check, remain open.
