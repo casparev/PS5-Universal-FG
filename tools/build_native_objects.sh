@@ -39,4 +39,6 @@ for object in validation midpoint probe title_main volk platform; do
     readelf -h "$out/$object.o" | grep -q 'REL (Relocatable file)'
 done
 printf 'template=%s\nsdk=%s\nstatus=objects_only_not_linked_not_installable\n' "$template_rev" "$sdk_rev" > "$out/PROVENANCE.txt"
+bash "$root/tools/build_lsfg_backend.sh" --ps5-objects "$template"
+cp "$root/build/lsfg-host/libufg_lsfg.a" "$out/"
 echo UFG_NATIVE_OBJECTS_OK

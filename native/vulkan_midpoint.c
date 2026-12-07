@@ -17,6 +17,7 @@
 #include "continuous.h"
 #include "lsfg_shader_validation.h"
 #include "lsfg_preflight_hud.h"
+#include "lsfg_native.h"
 #include "notify.h"
 extern int sceKernelUsleep(uint32_t microseconds);
 #endif
@@ -32,6 +33,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     UfgPreflight preflight={0};
 #ifdef UFG_NATIVE_TITLE
     UfgShaderReport shaders={0};
+    const char *lsfg_status="UNSUPPORTED FEATURES";
     double start=0, last_hud=-1;
     UfgHud hud={0};
     UfgContinuous stats={0};
@@ -107,6 +109,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         VkPhysicalDeviceFeatures2 available={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&half};
         vkGetPhysicalDeviceFeatures2(physical,&available);
         enabled.shaderStorageImageExtendedFormats=available.features.shaderStorageImageExtendedFormats;
+        enabled.shaderStorageImageWriteWithoutFormat=available.features.shaderStorageImageWriteWithoutFormat;
         half.shaderInt8=VK_FALSE;
         di.pNext=&half;
         di.pEnabledFeatures=&enabled;
@@ -128,6 +131,13 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         ufg_validate_shaders(physical,dev,queue,family,enabled.shaderStorageImageExtendedFormats,
                              half.shaderFloat16,paths,&shaders);
     }
+#endif
+#ifdef UFG_NATIVE_TITLE
+    if(present && shader_api && half.shaderFloat16 && enabled.shaderStorageImageExtendedFormats &&
+       enabled.shaderStorageImageWriteWithoutFormat && preflight.r8==UFG_PF_PASS){
+        lsfg_status=ufg_lsfg_native_probe(instance,physical,dev,queue,family);
+    }
+    fprintf(stderr,"UFG_LSFG_NATIVE %s\n",lsfg_status);
 #endif
     if(present && !display_init(&display,physical,dev,family,W,H))goto done;
     VkDescriptorSetLayoutBinding bindings[N]={0};
@@ -224,7 +234,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
                     display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000);
                 fprintf(stderr,"%s\n",summary);
-                FILE *report=fopen("/data/ufg_PPSA99281_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99282_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -249,7 +259,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                         hud=ufg_snapshot(&stats,display.refresh,2);
                     }
                     ufg_hud_draw(f[0].pixels,W,H,&hud);
-                    ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders);
+                    ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status);
                     for(uint32_t j=0;j<display.count+1;j++)
                         if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
                     VK_CHECK(vkQueueWaitIdle(queue));
@@ -295,9 +305,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             }
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
-                    ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders);
+                    ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status);
             ufg_hud_draw(f[2].pixels,W,H,&hud);
-            ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders);
+            ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders,lsfg_status);
             stats.overlay_seconds+=now_seconds()-before;
         }
 #endif

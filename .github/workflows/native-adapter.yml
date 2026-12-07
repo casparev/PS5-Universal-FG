@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 spirv-tools glslang-tools libvulkan-dev mesa-vulkan-drivers unzip rsync ninja-build libssl-dev
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 spirv-tools glslang-tools libvulkan-dev mesa-vulkan-drivers unzip rsync ninja-build
       - name: Fetch pinned native template and SDK source
         run: |
           set -euxo pipefail
@@ -50,11 +50,10 @@ jobs:
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           bash tools/build_native_objects.sh "$RUNNER_TEMP/PS5_VulkanTemplate" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects
       - name: Record object and shader hashes
-        run: (cd build/native-objects && sha256sum *.o *.spv PROVENANCE.txt > SHA256SUMS)
-      - name: Compile LSFG host test and PS5 backend archive from public sources
+        run: (cd build/native-objects && sha256sum *.o *.a *.spv PROVENANCE.txt > SHA256SUMS)
+      - name: Compile LSFG host test from public sources
         run: |
           bash tools/build_lsfg_backend.sh
-          bash tools/build_lsfg_backend.sh --ps5-objects "$RUNNER_TEMP/PS5_VulkanTemplate"
       - uses: actions/upload-artifact@v4
         with:
           name: native-adapter-objects-NOT-INSTALLABLE

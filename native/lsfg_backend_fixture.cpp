@@ -1,6 +1,9 @@
 #include "lsfg_backend.h"
 #include "lsfg_translate.h"
-#include <openssl/sha.h>
+#ifdef UFG_NATIVE_TITLE
+#include "lsfg_native.h"
+#endif
+#include "lsfg_sha256.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,8 +27,8 @@ lsfg::ShaderModules read_modules(const char* path) {
     std::vector<uint8_t> bytes(static_cast<size_t>(file.tellg()));
     file.seekg(0);
     if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) throw std::runtime_error("DLL read failed");
-    unsigned char digest[SHA256_DIGEST_LENGTH];
-    if (!SHA256(bytes.data(), bytes.size(), digest)) throw std::runtime_error("SHA-256 unavailable");
+    unsigned char digest[32];
+    ufg_sha256(bytes, digest);
     char hex[65]{};
     for (size_t i=0; i<sizeof(digest); ++i) std::snprintf(hex+2*i, 3, "%02x", digest[i]);
     if (std::string_view(hex) != "626b196d799606cd4250b7b29e04228692ab70cf56a5d1bbb56d748c8219f0eb")
@@ -72,6 +75,8 @@ struct Fixture {
     uint32_t* mapped{};
     lsfg::Backend backend;
 
+    bool owns_device=true;
+
     explicit Fixture(VkExtent2D size) : extent(size) {}
     ~Fixture() {
         backend.Destroy();
@@ -79,11 +84,12 @@ struct Fixture {
         if (fence) vkDestroyFence(device, fence, nullptr);
         if (pool) vkDestroyCommandPool(device, pool, nullptr);
         if (allocator) vmaDestroyAllocator(allocator);
-        if (device) vkDestroyDevice(device, nullptr);
-        if (instance) vkDestroyInstance(instance, nullptr);
+        if (owns_device && device) vkDestroyDevice(device, nullptr);
+        if (owns_device && instance) vkDestroyInstance(instance, nullptr);
     }
     VkDeviceSize bytes() const { return VkDeviceSize(extent.width)*extent.height*4; }
 
+#ifndef UFG_NATIVE_TITLE
     void start(const lsfg::ShaderModules& shaders) {
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
         app.apiVersion=VK_API_VERSION_1_2;
@@ -132,8 +138,23 @@ struct Fixture {
         di.pEnabledFeatures=&enabled; di.pNext=&fp16;
         check(vkCreateDevice(physical,&di,nullptr,&device),"device");
         vkGetDeviceQueue(device,family,0,&queue);
+        create_resources(shaders);
+    }
+#endif
+    void create_resources(const lsfg::ShaderModules& shaders) {
+        VmaVulkanFunctions functions{};
+        functions.vkGetInstanceProcAddr=vkGetInstanceProcAddr;
+        functions.vkGetDeviceProcAddr=vkGetDeviceProcAddr;
+        VkPhysicalDeviceMemoryProperties memory_props{};
+        vkGetPhysicalDeviceMemoryProperties(physical,&memory_props);
+        std::array<VkDeviceSize,VK_MAX_MEMORY_HEAPS> limits{};
+        for (uint32_t i=0;i<memory_props.memoryHeapCount;++i)
+            limits[i]=std::min<VkDeviceSize>(memory_props.memoryHeaps[i].size, (256u*1024u*1024u)/memory_props.memoryHeapCount);
         VmaAllocatorCreateInfo ai{};
-        ai.instance=instance; ai.device=device; ai.physicalDevice=physical; ai.vulkanApiVersion=app.apiVersion;
+        ai.pVulkanFunctions=&functions;
+        ai.pHeapSizeLimit=limits.data();
+        ai.preferredLargeHeapBlockSize=32u*1024u*1024u;
+        ai.instance=instance; ai.device=device; ai.physicalDevice=physical; ai.vulkanApiVersion=VK_API_VERSION_1_2;
         check(vmaCreateAllocator(&ai,&allocator),"allocator");
         VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
         bi.size=bytes(); bi.usage=VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -206,7 +227,11 @@ struct Fixture {
         check(vkQueueSubmit(queue,1,&submit,fence),"submit");
         if (vkWaitForFences(device,1,&fence,VK_TRUE,120000000000ULL)!=VK_SUCCESS) {
             std::fputs("GPU wait failed; terminating standalone test\n",stderr);
+#ifdef UFG_NATIVE_TITLE
+            ufg_lsfg_wait_for_manual_close();
+#else
             std::_Exit(2);
+#endif
         }
         if (generated) check(vmaInvalidateAllocation(allocator,staging_memory,0,bytes()),"invalidate");
         return generated;
@@ -231,6 +256,45 @@ struct Fixture {
 };
 }
 
+static void run_sessions(Fixture& fixture) {
+    for (int step : {8,-8}) {
+        fixture.backend.Reset();
+        for (int i=0;i<4;++i) {
+            int offset=(step>0 ? 0 : 64)+step*i;
+            bool generated=fixture.frame(offset);
+            if (generated!=(i>=2)) throw std::runtime_error("unexpected warmup/output order");
+            if (generated) fixture.compare(offset,step);
+        }
+    }
+    std::printf("UFG_LSFG_PASS inputs=%llu generated=%llu sessions=2\n",
+                static_cast<unsigned long long>(fixture.backend.Frames()),
+                static_cast<unsigned long long>(fixture.backend.Generated()));
+}
+
+#ifdef UFG_NATIVE_TITLE
+extern "C" const char* ufg_lsfg_native_probe(VkInstance instance, VkPhysicalDevice physical,
+                                            VkDevice device, VkQueue queue, uint32_t family) {
+    constexpr auto path="/data/ufg-lsfg/Lossless.dll";
+    if (FILE* f=std::fopen(path,"rb")) std::fclose(f);
+    else return "DLL UNAVAILABLE";
+    try {
+        auto shaders=read_modules(path);
+        Fixture fixture({2560,1440});
+        fixture.owns_device=false;
+        fixture.instance=instance;
+        fixture.physical=physical;
+        fixture.device=device;
+        fixture.queue=queue;
+        fixture.family=family;
+        fixture.create_resources(shaders);
+        run_sessions(fixture);
+        return "PASS - 4 OUTPUTS";
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,"UFG_LSFG_FAIL %s\n",e.what());
+        return "FAIL - SEE LOG";
+    }
+}
+#else
 int main(int argc,char** argv) {
     try {
         bool full=argc==3 && std::string_view(argv[2])=="--1440p";
@@ -238,21 +302,11 @@ int main(int argc,char** argv) {
         auto shaders=read_modules(argv[1]);
         Fixture fixture(full ? VkExtent2D{2560,1440} : VkExtent2D{320,192});
         fixture.start(shaders);
-        for (int step : {8,-8}) {
-            fixture.backend.Reset();
-            for (int i=0;i<4;++i) {
-                int offset=(step>0 ? 0 : 64)+step*i;
-                bool generated=fixture.frame(offset);
-                if (generated!=(i>=2)) throw std::runtime_error("unexpected warmup/output order");
-                if (generated) fixture.compare(offset,step);
-            }
-        }
-        std::printf("PASS inputs=%llu generated=%llu sessions=2\n",
-                    static_cast<unsigned long long>(fixture.backend.Frames()),
-                    static_cast<unsigned long long>(fixture.backend.Generated()));
+        run_sessions(fixture);
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr,"FAIL %s\n",e.what());
         return 1;
     }
 }
+#endif

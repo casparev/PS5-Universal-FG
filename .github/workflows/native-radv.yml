@@ -63,7 +63,7 @@ jobs:
       - name: Link, verify and stage native title
         run: |
           bash -n tools/stage_native_title.sh
-          bash tools/stage_native_title.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects PPSA99281 build/native-staging
+          bash tools/stage_native_title.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects PPSA99282 build/native-staging
       - name: Prepare private owner test and source archives
         run: |
           git init "$RUNNER_TEMP/PS5_UpstreamSDK"
@@ -71,12 +71,12 @@ jobs:
           git -C "$RUNNER_TEMP/PS5_UpstreamSDK" fetch --depth 1 origin 4eb701204fc3f8d31e84cf8ca272974e2be9c867
           git -C "$RUNNER_TEMP/PS5_UpstreamSDK" checkout --detach FETCH_HEAD
           bash -n tools/bundle_native_private_test.sh
-          bash tools/bundle_native_private_test.sh "$RUNNER_TEMP" build/native-staging/PPSA99281 build/private-test
+          bash tools/bundle_native_private_test.sh "$RUNNER_TEMP" build/native-staging/PPSA99282 build/private-test
       - uses: actions/upload-artifact@v4
         with:
-          name: PS5-UFG-shader-validation-v013-UNTESTED
+          name: PS5-UFG-lsfg-test-v014-UNTESTED
           path: |
-            build/private-test/PS5-UFG-PPSA99281.zip
+            build/private-test/PS5-UFG-PPSA99282.zip
             build/private-test/PS5-UFG-corresponding-source.tar.gz
             build/private-test/SHA256SUMS
             build/private-test/ufg_transfer.py
@@ -90,7 +90,7 @@ jobs:
           for f in "$RUNNER_TEMP"/PS5_Vulkan/.deps/work/*.log "$RUNNER_TEMP"/PS5_Vulkan/.deps/native/radv-release/PROVENANCE.txt build/native-objects/link-*.txt; do
             if [[ -f "$f" ]]; then cp "$f" build/native-evidence/; fi
           done
-          staged=build/native-staging/PPSA99281
+          staged=build/native-staging/PPSA99282
           for f in "$staged/SHA256SUMS" "$staged/BUILD_PROVENANCE.txt" "$staged/sce_sys/param.json"; do
             if [[ -f "$f" ]]; then cp "$f" build/native-evidence/; fi
           done

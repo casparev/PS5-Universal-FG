@@ -43,6 +43,9 @@ if [[ $# == 2 ]]; then
         object=$(basename "$src" .cpp).o
         "$sdk/bin/prospero-clang++" "${flags[@]}" -c "$src" -o "$temp/$object"
     done
+    "$sdk/bin/prospero-clang++" "${flags[@]}" -fexceptions -DUFG_NATIVE_TITLE \
+        -I"$out/backend/third_party/lsfg-vk" \
+        -c "$root/native/lsfg_backend_fixture.cpp" -o "$temp/lsfg_backend_fixture.o"
     llvm-ar rcs "$temp/libufg_lsfg.a" "$temp/"*.o
     mv "$temp/libufg_lsfg.a" "$out/libufg_lsfg.a"
     sha256sum "$out/libufg_lsfg.a"

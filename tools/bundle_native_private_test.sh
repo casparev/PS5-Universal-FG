@@ -9,7 +9,7 @@ app=$(cd "$2" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
 title=${app##*/}
-[[ $title == PPSA99276 || $title == PPSA99277 || $title == PPSA99278 || $title == PPSA99279 || $title == PPSA99280 || $title == PPSA99281 ]]
+[[ $title == PPSA99276 || $title == PPSA99277 || $title == PPSA99278 || $title == PPSA99279 || $title == PPSA99280 || $title == PPSA99281 || $title == PPSA99282 ]]
 package="PS5-UFG-${title}.zip"
 [[ ! -e "$out/$package" ]]
 [[ ! -e "$out/PS5-UFG-corresponding-source.tar.gz" ]]
@@ -22,11 +22,16 @@ mkdir -p "$source" "$app/licenses"
 # Exact checked-out source plus both SDK revisions.
 archive() {
     local path=$1 revision=$2 name=$3
+    shift 3
     git -C "$path" cat-file -e "$revision^{commit}"
-    git -C "$path" archive --format=tar --prefix="$name/" "$revision" | gzip -n > "$source/$name.tar.gz"
+    git -C "$path" archive --format=tar --prefix="$name/" "$revision" "$@" | gzip -n > "$source/$name.tar.gz"
     printf '%s %s\n' "$name" "$(git -C "$path" rev-parse "$revision^{commit}")" >> "$source/REVISIONS.txt"
 }
 archive "$root" HEAD PS5-Universal-FG
+archive "$root/build/lsfg-host/backend" 539b15eb988d03ecdd8a14791e70eae454975cdc LSFG-backend LICENSE third_party/lsfg-vk
+archive "$root/build/lsfg-host/vma" c788c52156f3ef7bc7ab769cb03c110a53ac8fcb VulkanMemoryAllocator LICENSE.txt include
+git -C "$root/build/lsfg-host/backend" show HEAD:third_party/lsfg-vk/README.md > "$app/licenses/LSFG-backend.txt"
+git -C "$root/build/lsfg-host/vma" show HEAD:LICENSE.txt > "$app/licenses/VMA.txt"
 archive "$upstream/PS5_Vulkan" 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc PS5_Vulkan
 archive "$upstream/PS5_Mesa" 1ba9874f478657ccf6da72ce55f0260164cc0bd0 PS5_Mesa
 archive "$upstream/PS5_VulkanTemplate" 91179df760df1e6c6f2d4d172bc435319d79ff3c PS5_VulkanTemplate

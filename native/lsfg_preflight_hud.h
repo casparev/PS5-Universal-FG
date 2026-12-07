@@ -3,7 +3,7 @@
 #include "overlay.h"
 #include "lsfg_preflight.h"
 #include "lsfg_shader_validation.h"
-static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight *p,const UfgShaderReport *shaders){
+static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight *p,const UfgShaderReport *shaders,const char *lsfg_status){
     char line[160];
     const uint32_t bg=0xff121c2c, white=0xffe6edf7;
     ufg_rect(pixels,w,h,48,950,2200,320,bg);
@@ -22,6 +22,7 @@ static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight
              words[shaders->cases[0]],words[shaders->cases[1]],words[shaders->cases[2]],
              words[shaders->cases[3]],words[shaders->cases[4]]);
     ufg_text(pixels,w,h,72,1190,4,line,white);
-    ufg_text(pixels,w,h,72,1234,4,"LSFG OFF - SYNTHETIC TEST ONLY",white);
+    snprintf(line,sizeof(line),"LSFG STARTUP TEST %s",lsfg_status);
+    ufg_text(pixels,w,h,72,1234,4,line,white);
 }
 #endif

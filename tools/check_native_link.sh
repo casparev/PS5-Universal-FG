@@ -37,6 +37,8 @@ for name in title_main midpoint validation probe volk platform; do
     [[ -s "$out/$name.o" ]]
     objects+=("$out/$name.o")
 done
+[[ -s "$out/libufg_lsfg.a" ]]
+objects+=("$out/libufg_lsfg.a")
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 link_title() {
     "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \

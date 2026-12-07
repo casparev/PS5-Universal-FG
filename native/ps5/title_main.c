@@ -15,9 +15,14 @@ static void hold_for_manual_close(void){
     for(;;)sceKernelUsleep(250000);
 }
 
+void ufg_lsfg_wait_for_manual_close(void) {
+    ufg_notify("PS5-UFG: attesa GPU LSFG fallita. Chiudere dal menu PS.");
+    hold_for_manual_close();
+}
+
 int main(void) {
     platform_init("PS5-UFG");
-    fputs("UFG_NATIVE_BEGIN v0.13\n", stderr);
+    fputs("UFG_NATIVE_BEGIN v0.14\n", stderr);
     volkInitializeCustom(vk_icdGetInstanceProcAddr);
     if (!vkCreateInstance) {
         fputs("UFG_NATIVE_FAIL missing_instance_dispatch\n", stderr);
