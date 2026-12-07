@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "game": "God of War Ragnarök",
+  "platform": "PS5",
+  "priority": 1,
+  "title_id": null,
+  "game_version": null,
+  "target": {
+    "model": "slim",
+    "firmware": "13.60",
+    "environment": "relapse"
+  },
+  "graphics_mode": "Favor Quality",
+  "native_fps_target": 30,
+  "native_resolution_target": {
+    "width": 3840,
+    "height": 2160
+  },
+  "display_hz": 60,
+  "hfr": false,
+  "vrr": false,
+  "hdr": false,
+  "generator": "lsfg",
+  "multiplier": 2,
+  "game_patches": false,
+  "status": "unverified",
+  "auto_enable": false,
+  "display_max_width": 3840,
+  "display_max_height": 2160,
+  "display_max_hz": 120
+}
