@@ -31,6 +31,7 @@ class Mock(m.BFpilot):
         self.items = {m.PARENT: (True, 0o755, b"")}
         self.uploads = []
         self.ignore_chmod = False
+        self.legacy = False
 
     def request(self, method, path, body=None, ctype=None, missing=False, raw=False):
         url = urlsplit(path)
@@ -40,7 +41,13 @@ class Mock(m.BFpilot):
             if p not in self.items and missing:
                 return None
             directory, mode, data = self.items[p]
-            return {"ok": True, "path": p, "remote": False, "dir": directory, "mode": mode, "size": len(data)}
+            info = {"ok": True, "path": p, "dir": directory, "mode": mode, "size": len(data)}
+            if not self.legacy:
+                info["remote"] = False
+            return info
+        if url.path == "/api/fs/list":
+            p = q["path"][0]
+            return {"ok": True, "path": p, "entries": [k for k in self.items if k.startswith(p + "/")]}
         if url.path == "/api/fs/mkdir":
             self.items[q["path"][0]] = (True, 0o777, b"")
         elif url.path == "/api/fs/upload":
@@ -48,7 +55,8 @@ class Mock(m.BFpilot):
             self.items[p] = (False, 0o666, body)
             self.uploads.append(p)
         elif url.path == "/api/fs/chmod":
-            q = parse_qs(body.decode())
+            if method != "GET":
+                raise AssertionError("legacy chmod requires GET")
             p = q["path"][0]
             d, mode, data = self.items[p]
             if not self.ignore_chmod:
@@ -83,6 +91,26 @@ class TransferTests(unittest.TestCase):
         client.ignore_chmod = True
         with sample() as z, self.assertRaises(RuntimeError):
             m.deploy(client, *m.plan(z))
+        self.assertEqual(client.uploads, [])
+
+    def test_legacy_empty_root_resume(self):
+        client = Mock()
+        client.legacy = True
+        root = m.PARENT+"/PPSA99276"
+        client.items[root] = (True, 0o777, b"")
+        with sample() as z:
+            m.deploy(client, *m.plan(z), resume_empty=True)
+        self.assertEqual(client.items[root+"/eboot.bin"][1], 0o755)
+        self.assertEqual(client.items[root][1], 0o755)
+
+    def test_resume_nonempty_refused(self):
+        client = Mock()
+        root = m.PARENT+"/PPSA99276"
+        client.items[root] = (True, 0o755, b"")
+        client.items[root+"/unrelated"] = (False, 0o644, b"keep")
+        with sample() as z, self.assertRaises(RuntimeError):
+            m.deploy(client, *m.plan(z), resume_empty=True)
+        self.assertEqual(client.items[root+"/unrelated"][2], b"keep")
         self.assertEqual(client.uploads, [])
 
     def test_bad_checksum_rejected(self):
