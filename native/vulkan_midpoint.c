@@ -10,6 +10,10 @@
 #include <inttypes.h>
 #include <string.h>
 #include "probe.h"
+#include "display_fifo.h"
+#ifdef UFG_NATIVE_TITLE
+#include "platform.h"
+#endif
 #define VK_CHECK(call) do { VkResult r=(call); if(r!=VK_SUCCESS){fprintf(stderr,"%s: %d\n",#call,r);goto done;} } while(0)
 enum { W=2560,H=1440,N=3,DX=8 };
 typedef struct { VkBuffer buffer; VkDeviceMemory memory; uint32_t *pixels; } Frame;
@@ -17,7 +21,11 @@ static uint32_t scene(unsigned x,unsigned y,unsigned shift){
     return (x>=600+shift && x<920+shift && y>=500 && y<820)
         ? UINT32_C(0xff40c0ff) : UINT32_C(0xff201008);
 }
-int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
+int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int present){
+    UfgDisplay display={0};
+#ifdef UFG_NATIVE_TITLE
+    double start=0;
+#endif
     if(pairs==0 || pairs>120)return 2;
     double samples[120]={0}, sum=0, maximum=0;
     unsigned over16=0, over33=0;
@@ -32,7 +40,9 @@ int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
     const VkDeviceSize bytes=(VkDeviceSize)W*H*4;
     int rc=2; double ms=0;
     VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="UFG midpoint",.apiVersion=VK_API_VERSION_1_0};
-    VkInstanceCreateInfo ii={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app};
+    const char *instance_exts[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_DISPLAY_EXTENSION_NAME};
+    VkInstanceCreateInfo ii={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,
+        .enabledExtensionCount=present?2:0,.ppEnabledExtensionNames=present?instance_exts:NULL};
     VK_CHECK(vkCreateInstance(&ii,NULL,&instance));
 #ifdef UFG_USE_VOLK
     volkLoadInstance(instance);
@@ -45,7 +55,7 @@ int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
         if(!n)continue;
         families=calloc(n,sizeof(*families));if(!families)goto done;
         vkGetPhysicalDeviceQueueFamilyProperties(devices[i],&n,families);
-        for(uint32_t j=0;j<n;j++)if(families[j].queueCount && families[j].timestampValidBits && (families[j].queueFlags&VK_QUEUE_COMPUTE_BIT)){
+        for(uint32_t j=0;j<n;j++)if(families[j].queueCount && families[j].timestampValidBits && (families[j].queueFlags&VK_QUEUE_COMPUTE_BIT) && (!present || (families[j].queueFlags&VK_QUEUE_GRAPHICS_BIT))){
             physical=devices[i];family=j;bits=families[j].timestampValidBits;break;
         }
         free(families);families=NULL;
@@ -55,18 +65,27 @@ int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
     if(props.limits.maxStorageBufferRange<bytes || props.limits.maxComputeWorkGroupInvocations<256 ||
        props.limits.maxComputeWorkGroupSize[0]<16 || props.limits.maxComputeWorkGroupSize[1]<16 ||
        props.limits.maxComputeWorkGroupCount[0]<(W+15)/16 || props.limits.maxComputeWorkGroupCount[1]<(H+15)/16)goto done;
+    if(present){
+        if(!display_surface(&display,instance,physical,W,H))goto done;
+        VkBool32 supported=VK_FALSE;
+        VK_CHECK(vkGetPhysicalDeviceSurfaceSupportKHR(physical,family,display.surface,&supported));
+        if(!supported){fputs("UFG_DISPLAY_FAIL no_present_queue\n",stderr);goto done;}
+    }
     float priority=1;
     VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
-    VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi};
+    const char *device_ext=VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+    VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi,
+        .enabledExtensionCount=present?1:0,.ppEnabledExtensionNames=present?&device_ext:NULL};
     VK_CHECK(vkCreateDevice(physical,&di,NULL,&dev));
 #ifdef UFG_USE_VOLK
     volkLoadDevice(dev);
 #endif
     vkGetDeviceQueue(dev,family,0,&queue);
+    if(present && !display_init(&display,physical,dev,family,W,H))goto done;
     VkDescriptorSetLayoutBinding bindings[N]={0};
     VkDescriptorBufferInfo infos[N]={0};VkWriteDescriptorSet writes[N]={0};
     for(unsigned i=0;i<N;i++){
-        VkBufferCreateInfo bi={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=bytes,.usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
+        VkBufferCreateInfo bi={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=bytes,.usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|(present?VK_BUFFER_USAGE_TRANSFER_SRC_BIT:0),.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
         VK_CHECK(vkCreateBuffer(dev,&bi,NULL,&f[i].buffer));
         VkMemoryRequirements req;vkGetBufferMemoryRequirements(dev,f[i].buffer,&req);
         if(!ufg_budget_add(&total,req.size,UINT64_C(64)*1024*1024))goto done;
@@ -119,6 +138,9 @@ int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&mb,0,NULL,0,NULL);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd};
+    #ifdef UFG_NATIVE_TITLE
+    start=now_seconds();
+    #endif
     for(unsigned p=0;p<pairs;p++){
         /* Consecutive real frames move right by 8 pixels, remaining inside the image. */
         const unsigned shift=p*DX;
@@ -138,6 +160,8 @@ int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
             if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,shift+DX/2))errors++;
         fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
         if(errors)goto done;
+        if(present && (!display_frame(&display,dev,queue,f[0].buffer,W,H) ||
+                        !display_frame(&display,dev,queue,f[2].buffer,W,H)))goto done;
         samples[p]=ms;sum+=ms;if(ms>maximum)maximum=ms;
         if(ms>1000.0/60.0)over16++;
         if(ms>1000.0/30.0)over33++;
@@ -149,11 +173,22 @@ int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
     }
     fprintf(stderr,"UFG_SEQUENCE_METRICS pairs=%u generated=%u mean_ms=%.6f p95_ms=%.6f max_ms=%.6f over_16_67=%u over_33_33=%u\n",
             pairs,pairs,sum/pairs,samples[(pairs*95+99)/100-1],maximum,over16,over33);
-    fputs("UFG_MIDPOINT_OK known motion only; no presentation or LSFG\n",stderr);rc=0;
+    if(present){
+        VK_CHECK(vkQueueWaitIdle(queue));
+        if(display.submitted!=pairs*2)goto done;
+        fprintf(stderr,"UFG_PRESENT_SUBMITTED real=%u generated=%u total=%u refresh_millihz=%u\n",pairs,pairs,display.submitted,display.refresh);
+#ifdef UFG_NATIVE_TITLE
+        double elapsed=now_seconds()-start;
+        if(elapsed>0)fprintf(stderr,"UFG_PRESENT_WALL elapsed_s=%.6f submitted_per_s=%.3f (not measured scanout)\n",elapsed,display.submitted/elapsed);
+#endif
+        fputs("UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG\n",stderr);
+    }else fputs("UFG_MIDPOINT_OK known motion only; no presentation or LSFG\n",stderr);
+    rc=0;
 done:
     if(file)fclose(file);free(code);free(families);free(devices);
     if(dev){
         (void)vkDeviceWaitIdle(dev);
+        display_destroy(&display,instance,dev);
         if(qp)vkDestroyQueryPool(dev,qp,NULL);
         if(fence)vkDestroyFence(dev,fence,NULL);
         if(cp)vkDestroyCommandPool(dev,cp,NULL);
@@ -169,10 +204,12 @@ done:
         }
         vkDestroyDevice(dev,NULL);
     }
+    if(!dev && display.surface)display_destroy(&display,instance,0);
     if(instance)vkDestroyInstance(instance,NULL);
     return rc;
 }
 
+int ufg_midpoint_sequence(const char *shader_path,unsigned pairs){return ufg_midpoint_sequence_mode(shader_path,pairs,0);}
 int ufg_midpoint_run(const char *shader_path){return ufg_midpoint_sequence(shader_path,1);}
 
 #ifndef UFG_NO_MAIN
