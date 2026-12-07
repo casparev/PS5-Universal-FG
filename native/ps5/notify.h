@@ -18,7 +18,12 @@ static inline void ufg_notify(const char *message) {
                    "%s", message);
     fflush(stdout);
     int rc = sceKernelSendNotificationRequest(0, request.bytes, sizeof(request.bytes), 0);
+#ifdef UFG_NATIVE_TITLE
+    fprintf(stderr, "UFG_NOTIFY_RC=0x%08x\n", (unsigned)rc);
+    fflush(stderr);
+#else
     printf("UFG_NOTIFY_RC=0x%08x\n", (unsigned)rc);
     fflush(stdout);
+#endif
 }
 #endif
