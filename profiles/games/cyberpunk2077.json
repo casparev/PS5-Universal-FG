@@ -24,5 +24,6 @@
   "auto_enable": false,
   "display_max_width": 3840,
   "display_max_height": 2160,
-  "display_max_hz": 120
+  "display_max_hz": 120,
+  "priority": 2
 }
