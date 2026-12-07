@@ -42,6 +42,33 @@ class NativeLogTests(unittest.TestCase):
         self.feed(s, "UFG_NATIVE_BEGIN v0.7")
         self.assertEqual(s.verdict(), "INCOMPLETE")
 
+    def sequence(self, s, count=120, bad_first=False, total=240):
+        self.feed(s, "UFG_NATIVE_BEGIN v0.9")
+        for i in range(count):
+            self.feed(s, "device=RADV size=2560x1440 allocation_bytes=44236800 dispatch_ms=2.3 mismatch_pixels=" + str(int(bad_first and i == 0)))
+        self.feed(s, "UFG_SEQUENCE_METRICS pairs=120 generated=120 mean_ms=2.3 p95_ms=2.5 max_ms=3.0 over_16_67=0 over_33_33=0")
+        self.feed(s, f"UFG_PRESENT_SUBMITTED real=120 generated=120 total={total} refresh_millihz=59940")
+        self.feed(s, "UFG_PRESENT_WALL elapsed_s=4.2 submitted_per_s=57.143 (not measured scanout)")
+        self.feed(s, "UFG_NATIVE_SEQUENCE_OK (present submitted, not measured scanout)")
+        self.feed(s, "exit status 0: asking the shell to close the title")
+
+    def test_sequence_full(self):
+        s = MODULE.Session()
+        self.sequence(s)
+        self.assertEqual(s.verdict(), "SEQUENCE_SUBMITTED_EXIT_REQUESTED")
+
+    def test_sequence_missing_pair_or_present(self):
+        s = MODULE.Session()
+        self.sequence(s, count=119)
+        self.assertEqual(s.verdict(), "INCOMPLETE")
+        self.sequence(s, total=239)
+        self.assertEqual(s.verdict(), "INCOMPLETE")
+
+    def test_sequence_first_pixel_error_not_erased(self):
+        s = MODULE.Session()
+        self.sequence(s, bad_first=True)
+        self.assertEqual(s.verdict(), "FAIL")
+
 
 if __name__ == "__main__":
     unittest.main()
