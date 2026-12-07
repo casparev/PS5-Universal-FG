@@ -8,6 +8,8 @@ on:
       - 'tools/native_title_metadata.py'
       - 'tools/mesa_weak_dispatch.py'
       - 'tools/bundle_native_private_test.sh'
+      - 'tools/ufg_transfer.py'
+      - 'tools/ufg_make_icon.py'
       - 'docs/NATIVE_PRIVATE_TEST.md'
   workflow_dispatch:
 permissions:
@@ -18,6 +20,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Verify automatic transfer against simulated BFpilot
+        run: python3 -m unittest discover -s tests -p test_ufg_transfer.py -v
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
@@ -75,6 +79,7 @@ jobs:
             build/private-test/PS5-UFG-Compute-PPSA99276.zip
             build/private-test/PS5-UFG-corresponding-source.tar.gz
             build/private-test/SHA256SUMS
+            build/private-test/ufg_transfer.py
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
