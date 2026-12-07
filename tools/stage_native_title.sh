@@ -25,6 +25,8 @@ trap 'rm -rf -- "$stage"' EXIT
 app="$stage/$title"
 mkdir -p "$app/sce_sys" "$app/sce_module" "$app/shaders/glsl/ufg"
 python3 "$root/tools/native_title_metadata.py" "$title" "$app/sce_sys/param.json"
+python3 "$root/tools/ufg_make_icon.py" "$app/sce_sys/icon0.png"
+bash "$vulkan/tools/validate-assets.sh" "$app/sce_sys"
 # The upstream clean-room runtime rebuild verifies deterministic hashes.
 export PATH="/usr/lib/llvm-18/bin:$PATH"
 export CXX=clang++-18
@@ -51,7 +53,7 @@ cp "$objects/midpoint.spv" "$app/shaders/glsl/ufg/midpoint.spv"
     cat "$vulkan/.deps/native/radv-release/PROVENANCE.txt"
     echo "Local staging only. No hardware verification or source/licence distribution audit."
 } > "$app/BUILD_PROVENANCE.txt"
-(cd "$app" && sha256sum eboot.bin sce_sys/param.json sce_module/libc.prx shaders/glsl/ufg/midpoint.spv BUILD_PROVENANCE.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+(cd "$app" && sha256sum eboot.bin sce_sys/param.json sce_sys/icon0.png sce_module/libc.prx shaders/glsl/ufg/midpoint.spv BUILD_PROVENANCE.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
 [[ ! -e "$parent/$title" ]]
 mv -T -- "$app" "$parent/$title"
 echo "UFG_NATIVE_STAGED_LOCAL_ONLY $parent/$title"
