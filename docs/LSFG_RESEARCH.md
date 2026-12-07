@@ -1,6 +1,6 @@
 # LSFG-first feasibility notes
 
-Primary game candidate: God of War Ragnarök (installed title ID and version pending); secondary candidate: Cyberpunk 2077 PPSA04029 v02.120. Target: PS5 Slim 13.60 Relapse (owner reported). Display supports up to 4K120; start with 60 Hz SDR. No game patches, memory reservation modifications, graphics overrides or FPS unlocks.
+Primary game candidate: God of War Ragnarök PPSA08330 v6.006.00 (owner reported; build fingerprint unverified); secondary candidate: Cyberpunk 2077 PPSA04029 v02.120. Target: PS5 Slim 13.60 Relapse (owner reported). Display supports up to 4K120; start with 60 Hz SDR. No game patches, memory reservation modifications, graphics overrides or FPS unlocks.
 
 ## Findings from upstream documentation
 
