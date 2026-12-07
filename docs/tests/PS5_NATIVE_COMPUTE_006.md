@@ -16,3 +16,7 @@ The artifact is relocatable objects only, not executable, and not a PS5 installa
 
 ## Future hardware acceptance
 Only after successful native link and packaging, execute manually as its own homebrew title with commercial games closed. Expected UFG_NATIVE_BEGIN, device identity, allocation bytes, dispatch ms, mismatch_pixels=0, UFG_NATIVE_COMPUTE_OK and notification. This tests one offscreen pair only. No sustained frame rate or output presentation verified by that marker. If device lacks required buffer features or timestamps, stop rather than override capabilities. No automatic retry.
+
+## CI result (verified)
+
+Run 47797390161, adapter job 146554471111: success. The host volk path produced `device=llvmpipe (LLVM 20.1.2, 256 bits) size=2560x1440 allocation_bytes=44236800 dispatch_ms=77.435074 mismatch_pixels=0` and `UFG_MIDPOINT_OK known motion only; no presentation or LSFG`. All five native objects reported ELF REL x86-64; `UFG_NATIVE_OBJECTS_OK` was printed. Artifact 16049846597 is named native-adapter-objects-NOT-INSTALLABLE. No RADV static archive, final link, native application or PS5 hardware result in this run. Host timing is not PS5 timing.
