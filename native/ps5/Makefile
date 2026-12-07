@@ -8,12 +8,12 @@ CFLAGS += -std=c11 -O2 -Wall -Wextra -Werror -I..
 
 .PHONY: all clean resource
 all: $(ELF)
-$(ELF): main.c ../probe.c ../probe.h
+$(ELF): main.c ../probe.c ../probe.h notify.h
 	mkdir -p ../../build
 	$(CC) $(CFLAGS) -o $@ main.c ../probe.c
 RESOURCE_ELF := ../../build/UniversalResourceProbe.elf
 resource: $(RESOURCE_ELF)
-$(RESOURCE_ELF): resource_probe.c
+$(RESOURCE_ELF): resource_probe.c notify.h
 	mkdir -p ../../build
 	$(CC) $(CFLAGS) -o $@ $<
 clean:
