@@ -3,10 +3,12 @@
 Status: planned; no PS5 hardware tests performed. Target: PS5 Slim, firmware 13.60, Relapse (owner-reported).
 
 ## Baseline
-- Native PS5 edition; record the exact installed title ID, application version and edition. The Italian PlayStation Store lists PPSA04029, but the installed ID must be confirmed.
+- Native PS5 edition; installed title ID PPSA04029 confirmed by owner. Application version remains unknown.
+- Display capability reported by owner: up to 3840 × 2160 at 120 Hz. Actual negotiated output mode remains unverified.
 - Select Ray Tracing mode in the game. Keep native graphics settings and frame cap.
 - Start at 60 Hz SDR, without VRR, and target 2x interpolation from stock 30 FPS.
 - Record baseline frame timing, actual render FPS, and output refresh separately.
+- After stable 2x at 60 Hz, evaluate 120 Hz output with 2x interpolation separately from 4x interpolation. A 120 Hz signal alone is not 120 unique frames. Keep 4x experimental until latency, GPU load and backend capability are validated. Do not force the game's internal render resolution.
 
 ## Prerequisites and validation gates
 1. Establish an authorized homebrew frame capture and presentation path; validate with a controlled test app before trying the game.
