@@ -10,4 +10,16 @@ API declarations checked against [ps5-mvfg v0.9 driver header](https://github.co
 
 The upstream Vulkan driver requires a platform-specific graphics module toolchain and dependencies. It has not been linked or tested on this PS5. Actual GPU submission, Vulkan, capture, presentation and LSFG remain separate validation gates. God of War Ragnarök PPSA08330 6.006.00 remains the primary unverified game target.
 
-Build: [resource probe CI](https://github.com/casparev/PS5-Universal-FG/actions/runs/47787126277). Console result pending.
+Build: [resource probe CI](https://github.com/casparev/PS5-Universal-FG/actions/runs/47787126277). Console result: FAIL (owner-reported).
+
+## Owner-provided result
+
+```text
+Checksum OK
+PAYLOAD INVIATA
+UFG_RESOURCE_BEGIN v0.4
+direct_address_space_bytes=0
+UFG_RESOURCE_FAIL invalid_direct_capacity
+```
+
+The payload ran and returned logs. Capacity query returned zero, so allocation was never attempted. Cause unknown; the result does not imply exhausted VRAM. Do not retry allocation by bypassing the capacity check. The next development build adds best-effort native success/failure notifications; their return codes are independent of test status. No graphics access or LSFG verified.
