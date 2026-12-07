@@ -23,6 +23,11 @@ class Session:
         self.started = False
         self.result = None
         self.compute_ok = False
+        self.sequence_ok = False
+        self.pairs_seen = 0
+        self.metrics = None
+        self.present = None
+        self.wall = None
         self.failed = False
         self.notification = None
         self.exit_status = None
@@ -41,6 +46,20 @@ class Session:
         match = RESULT.search(message)
         if match:
             self.result = int(match.group(3))
+            self.pairs_seen += 1
+            if self.result != 0:
+                self.failed = True
+        match = re.fullmatch(r"UFG_SEQUENCE_METRICS pairs=(\d+) generated=(\d+) mean_ms=([0-9.]+) p95_ms=([0-9.]+) max_ms=([0-9.]+) over_16_67=(\d+) over_33_33=(\d+)", message)
+        if match:
+            self.metrics = (int(match[1]), int(match[2]), float(match[3]), float(match[4]), float(match[5]), int(match[6]), int(match[7]))
+        match = re.fullmatch(r"UFG_PRESENT_SUBMITTED real=(\d+) generated=(\d+) total=(\d+) refresh_millihz=(\d+)", message)
+        if match:
+            self.present = tuple(map(int, match.groups()))
+        match = re.fullmatch(r"UFG_PRESENT_WALL elapsed_s=([0-9.]+) submitted_per_s=([0-9.]+) \(not measured scanout\)", message)
+        if match:
+            self.wall = tuple(map(float, match.groups()))
+        if message.startswith("UFG_NATIVE_SEQUENCE_OK"):
+            self.sequence_ok = True
         if message.startswith("UFG_NATIVE_COMPUTE_OK"):
             self.compute_ok = True
         if message.startswith("UFG_NATIVE_FAIL"):
@@ -55,6 +74,15 @@ class Session:
     def verdict(self):
         if self.failed or self.exit_status not in (None, 0) or self.result not in (None, 0):
             return "FAIL"
+        if self.version == "v0.9":
+            if (self.started and self.pairs_seen == 120 and self.result == 0
+                    and self.metrics and self.metrics[:2] == (120, 120)
+                    and self.present and self.present[:3] == (120, 120, 240)
+                    and 59000 <= self.present[3] <= 61000
+                    and self.wall and self.wall[0] > 0 and self.wall[1] > 0
+                    and self.sequence_ok and self.exit_status == 0):
+                return "SEQUENCE_SUBMITTED_EXIT_REQUESTED"
+            return "INCOMPLETE"
         if self.started and self.result == 0 and self.compute_ok and self.exit_status == 0:
             return "COMPUTE_OK_EXIT_REQUESTED"
         return "INCOMPLETE"
@@ -106,7 +134,18 @@ def main():
     parser.add_argument("--port", type=int, default=3232)
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--input", type=Path, help="analyze an existing kernel log locally; no connection")
     args = parser.parse_args()
+    if args.input:
+        session = Session()
+        with args.input.open(encoding="utf-8", errors="replace") as log:
+            for line in log:
+                message = session.feed(line)
+                if message is not None:
+                    print(message)
+        print(f"verdict={session.verdict()}")
+        print("Submission is not measured scanout, sustained 60 FPS or LSFG.")
+        return 0 if session.verdict() in ("COMPUTE_OK_EXIT_REQUESTED", "SEQUENCE_SUBMITTED_EXIT_REQUESTED") else 2
     try:
         address = ipaddress.ip_address(args.host)
         if address.version != 4 or not address.is_private or address.is_loopback or address.is_unspecified:
@@ -121,7 +160,7 @@ def main():
             sock.settimeout(0.3)
             drain(sock)
             with path.open("x", encoding="utf-8") as log:
-                print("LOG PRONTO — avvia manualmente PS5-UFG Compute dalla console.", flush=True)
+                print("LOG PRONTO — avvia manualmente PS5-UFG Sequence dalla console.", flush=True)
                 session = read_session(sock, log, args.timeout)
                 verdict = session.verdict()
                 summary = f"verdict={verdict} notification={session.notification or 'not_observed'}"
@@ -129,7 +168,7 @@ def main():
                 print(summary)
                 print(f"Log salvato: {path}")
                 print("Non prova presentazione a 60 FPS, chiusura effettiva o LSFG.")
-                return 0 if verdict == "COMPUTE_OK_EXIT_REQUESTED" else 2
+                return 0 if verdict in ("COMPUTE_OK_EXIT_REQUESTED", "SEQUENCE_SUBMITTED_EXIT_REQUESTED") else 2
     except (OSError, ValueError) as exc:
         print(f"Log non disponibile: {exc}")
         print("Verifica che il servizio klog sia gia attivo; nessuna payload inviata.")
