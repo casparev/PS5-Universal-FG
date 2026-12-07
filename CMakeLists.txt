@@ -19,4 +19,12 @@ if(UFG_VULKAN_PROBE)
   find_package(Vulkan REQUIRED)
   add_executable(ufg_vulkan_probe native/vulkan_probe.c)
   target_link_libraries(ufg_vulkan_probe PRIVATE ufg_probe Vulkan::Vulkan)
+  find_program(UFG_GLSLANG glslangValidator REQUIRED)
+  add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/midpoint.spv
+    COMMAND ${UFG_GLSLANG} -V ${CMAKE_CURRENT_SOURCE_DIR}/native/shaders/midpoint.comp -o ${CMAKE_CURRENT_BINARY_DIR}/midpoint.spv
+    DEPENDS native/shaders/midpoint.comp VERBATIM)
+  add_custom_target(ufg_midpoint_shader DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/midpoint.spv)
+  add_executable(ufg_vulkan_midpoint native/vulkan_midpoint.c)
+  target_link_libraries(ufg_vulkan_midpoint PRIVATE ufg_probe Vulkan::Vulkan)
+  add_dependencies(ufg_vulkan_midpoint ufg_midpoint_shader)
 endif()
