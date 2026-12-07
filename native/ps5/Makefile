@@ -10,6 +10,6 @@ CFLAGS += -std=c11 -O2 -Wall -Wextra -Werror -I..
 all: $(ELF)
 $(ELF): main.c ../probe.c ../probe.h
 	mkdir -p ../../build
-	$(CC) $(CFLAGS) -o $@ main.c ../probe.c -lm
+	$(CC) $(CFLAGS) -o $@ main.c ../probe.c
 clean:
 	rm -f $(ELF)
