@@ -60,9 +60,7 @@ jobs:
           CC: clang-18
           CXX: clang++-18
         run: bash "$RUNNER_TEMP/PS5_Vulkan/tools/build-radv.sh" release
-      - name: Link and verify native application ELF
-        run: bash tools/check_native_link.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects
-      - name: Stage native title locally (no distribution)
+      - name: Link, verify and stage native title
         run: |
           bash -n tools/stage_native_title.sh
           bash tools/stage_native_title.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects PPSA99281 build/native-staging
