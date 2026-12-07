@@ -19,3 +19,22 @@ On the READY screen, the expected line is `LSFG STARTUP TEST PASS - 4 OUTPUTS`.
 repeat measured 107,131,904 allocated bytes and 134,217,728 VMA block bytes
 including staging. Native resource usage and shader execution await console
 evidence. The continuous benchmark reports synthetic submission counts.
+
+## Local release and transfer
+
+The local WSL Ubuntu 24.04 build of `65fe9c2` passed the RADV link and import
+checks, container integrity checks, source archive checks and standalone
+installer verification. The Windows copy passed SHA-256 verification.
+App ZIP SHA-256: `20955923b5152a84eab929c5c1746aeed672fcb0b243efdc896f0a7ee83fbd3f`.
+Corresponding sources SHA-256: `ddad14d4f8ec795758cd533fa4abd1ce527f79442c0819bb8a80430863330596`.
+The app ZIP, generated installer and separate source archive are in
+`build/v014-local/package` on the owner's PC. WSL keeps the pinned RADV
+build in `~/ufg-build/PS5_Vulkan`. Staging and ZIP creation ran on the Linux
+filesystem to preserve executable and directory modes.
+
+BFpilot verified all 32 title files by readback and all nine directory modes
+under `/data/homebrew/PPSA99282`. The owner authorized a separate PC-to-console
+transfer of their Steam DLL. Its checksum matched the expected input on the
+console. Manual registration, launch and native LSFG results await owner
+evidence. The independent GitHub build is
+[47916267524](https://github.com/casparev/PS5-Universal-FG/actions/runs/47916267524).
