@@ -4,7 +4,13 @@
 extern "C" {
 [[noreturn]] void ufg_lsfg_wait_for_manual_close(void);
 #endif
-const char *ufg_lsfg_native_probe(VkInstance, VkPhysicalDevice, VkDevice, VkQueue, uint32_t);
+typedef struct UfgLsfgLive UfgLsfgLive;
+const char *ufg_lsfg_native_open(VkInstance, VkPhysicalDevice, VkDevice, VkQueue, uint32_t,
+                                  uint32_t, float, UfgLsfgLive **);
+int ufg_lsfg_live_reset(UfgLsfgLive *);
+int ufg_lsfg_live_pair(UfgLsfgLive *, int previous, int current, int verify,
+                      uint32_t *original, uint32_t *generated, double *ms);
+void ufg_lsfg_live_close(UfgLsfgLive *);
 #ifdef __cplusplus
 }
 #endif

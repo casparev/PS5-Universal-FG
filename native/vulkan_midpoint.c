@@ -33,6 +33,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     UfgPreflight preflight={0};
 #ifdef UFG_NATIVE_TITLE
     UfgShaderReport shaders={0};
+    UfgLsfgLive *lsfg=NULL;
     const char *lsfg_status="UNSUPPORTED FEATURES";
     double start=0, last_hud=-1;
     UfgHud hud={0};
@@ -135,7 +136,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
 #ifdef UFG_NATIVE_TITLE
     if(present && shader_api && half.shaderFloat16 && enabled.shaderStorageImageExtendedFormats &&
        enabled.shaderStorageImageWriteWithoutFormat && preflight.r8==UFG_PF_PASS){
-        lsfg_status=ufg_lsfg_native_probe(instance,physical,dev,queue,family);
+        lsfg_status=ufg_lsfg_native_open(instance,physical,dev,queue,family,bits,props.limits.timestampPeriod,&lsfg);
     }
     fprintf(stderr,"UFG_LSFG_NATIVE %s\n",lsfg_status);
 #endif
@@ -229,12 +230,12 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 running=0;screen_dirty=1;
                 hud=ufg_snapshot(&stats,display.refresh,1);
                 char summary[768];
-                snprintf(summary,sizeof(summary),"UFG_CONTINUOUS_STOP session=%" PRIu64 " validated=%" PRIu64 " mismatch_pixels=0 real=%" PRIu64 " generated=%" PRIu64 " total=%" PRIu64 " elapsed_s=%.6f original_sub_s=%.3f generated_sub_s=%.3f total_sub_s=%.3f mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_last120_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f scanout=N/A lsfg=OFF",
-                    session,stats.pairs,stats.pairs,stats.pairs,stats.pairs*2,stats.elapsed,
+                snprintf(summary,sizeof(summary),"UFG_CONTINUOUS_STOP session=%" PRIu64 " quality_checks=%" PRIu64 " real=%" PRIu64 " generated=%" PRIu64 " total=%" PRIu64 " elapsed_s=%.6f original_sub_s=%.3f generated_sub_s=%.3f total_sub_s=%.3f mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_last120_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f scanout=N/A lsfg=%s",
+                    session,lsfg?(uint64_t)(stats.pairs>0):stats.pairs,stats.pairs,stats.pairs,stats.pairs*2,stats.elapsed,
                     ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
-                    display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000);
+                    display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000,lsfg?"LIVE":"OFF");
                 fprintf(stderr,"%s\n",summary);
-                FILE *report=fopen("/data/ufg_PPSA99282_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99283_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -244,6 +245,10 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             }else if(!running && (pressed&PAD_CROSS)){
                 memset(&stats,0,sizeof(stats));
                 motion=(UfgMotion){0,1};
+                if(lsfg){
+                    if(!ufg_lsfg_live_reset(lsfg))goto done;
+                    ufg_advance(&motion);
+                }
                 display.submitted=0;
                 running=1;session++;last_hud=-1;
                 hud=ufg_snapshot(&stats,display.refresh,0);
@@ -258,6 +263,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                             f[0].pixels[(size_t)y*W+x]=scene(x,y,0);
                         hud=ufg_snapshot(&stats,display.refresh,2);
                     }
+                    hud.lsfg_live=lsfg!=NULL;
                     ufg_hud_draw(f[0].pixels,W,H,&hud);
                     ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status);
                     for(uint32_t j=0;j<display.count+1;j++)
@@ -276,6 +282,12 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             if(p>=pairs)break;
             shift=p*DX;next=shift+DX;mid=shift+DX/2;
         }
+#ifdef UFG_NATIVE_TITLE
+        if(present && lsfg){
+            if(!ufg_lsfg_live_pair(lsfg,shift,next,stats.pairs==0,f[0].pixels,f[2].pixels,&ms))goto done;
+        }else
+#endif
+        {
         VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmds[dir]};
         for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++){
             size_t k=(size_t)y*W+x;
@@ -296,6 +308,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
 #endif
         fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
         if(errors)goto done;
+        }
 #ifdef UFG_NATIVE_TITLE
         if(present){
             double t=now_seconds();
@@ -303,6 +316,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 hud=ufg_snapshot(&stats,display.refresh,0);
                 last_hud=t;
             }
+            hud.lsfg_live=lsfg!=NULL;
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
                     ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status);
@@ -344,6 +358,9 @@ done:
     if(file)fclose(file);free(code);free(families);free(devices);
     if(dev){
         (void)vkDeviceWaitIdle(dev);
+#ifdef UFG_NATIVE_TITLE
+        ufg_lsfg_live_close(lsfg);
+#endif
         display_destroy(&display,instance,dev);
         if(qp)vkDestroyQueryPool(dev,qp,NULL);
         if(fence)vkDestroyFence(dev,fence,NULL);

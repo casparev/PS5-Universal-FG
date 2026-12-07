@@ -1,8 +1,6 @@
 #include "lsfg_backend.h"
 #include "lsfg_translate.h"
-#ifdef UFG_NATIVE_TITLE
 #include "lsfg_native.h"
-#endif
 #include "lsfg_sha256.h"
 #include <algorithm>
 #include <array>
@@ -70,6 +68,10 @@ struct Fixture {
     VkCommandPool pool{};
     VkCommandBuffer cmd{};
     VkFence fence{};
+    VkQueryPool timing{};
+    uint32_t timestamp_bits{};
+    float timestamp_period{};
+    double gpu_ms{};
     VkBuffer staging{};
     VmaAllocation staging_memory{};
     uint32_t* mapped{};
@@ -81,6 +83,7 @@ struct Fixture {
     ~Fixture() {
         backend.Destroy();
         if (staging) vmaDestroyBuffer(allocator, staging, staging_memory);
+        if (timing) vkDestroyQueryPool(device, timing, nullptr);
         if (fence) vkDestroyFence(device, fence, nullptr);
         if (pool) vkDestroyCommandPool(device, pool, nullptr);
         if (allocator) vmaDestroyAllocator(allocator);
@@ -111,6 +114,8 @@ struct Fixture {
             vkGetPhysicalDeviceQueueFamilyProperties(candidate,&n,families.data());
             for (family=0; family<n; ++family) {
                 if (families[family].queueFlags & VK_QUEUE_COMPUTE_BIT) {
+                    timestamp_bits=families[family].timestampValidBits;
+                    timestamp_period=props.limits.timestampPeriod;
                     physical=candidate;
                     std::printf("device=%s resolution=%ux%u\n",props.deviceName,extent.width,extent.height);
                     break;
@@ -194,6 +199,15 @@ struct Fixture {
         vkCmdPipelineBarrier(cmd,src,dst,0,0,nullptr,0,nullptr,1,&barrier);
     }
 
+    void create_timing(uint32_t bits,float period) {
+        VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        info.queryType=VK_QUERY_TYPE_TIMESTAMP;
+        info.queryCount=2;
+        check(vkCreateQueryPool(device,&info,nullptr,&timing),"timing queries");
+        timestamp_bits=bits;
+        timestamp_period=period;
+    }
+
     bool frame(int offset) {
         for (unsigned y=0;y<extent.height;++y)
             for (unsigned x=0;x<extent.width;++x) mapped[y*extent.width+x]=pixel(x,y,offset);
@@ -211,7 +225,12 @@ struct Fixture {
         vkCmdCopyBufferToImage(cmd,staging,input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
         transition(input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,
                    transfer,VK_ACCESS_TRANSFER_WRITE_BIT,compute,VK_ACCESS_SHADER_READ_BIT);
+        if (timing) {
+            vkCmdResetQueryPool(cmd,timing,0,2);
+            vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,0);
+        }
         bool generated=backend.Record(cmd);
+        if (timing) vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,1);
         if (generated) {
             transition(backend.OutputImage(),VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                        compute,VK_ACCESS_SHADER_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
@@ -225,7 +244,8 @@ struct Fixture {
         submit.commandBufferCount=1; submit.pCommandBuffers=&cmd;
         check(vkResetFences(device,1,&fence),"reset fence");
         check(vkQueueSubmit(queue,1,&submit,fence),"submit");
-        if (vkWaitForFences(device,1,&fence,VK_TRUE,120000000000ULL)!=VK_SUCCESS) {
+        const uint64_t timeout_ns=timing ? 5000000000ULL : 120000000000ULL;
+        if (vkWaitForFences(device,1,&fence,VK_TRUE,timeout_ns)!=VK_SUCCESS) {
             std::fputs("GPU wait failed; terminating standalone test\n",stderr);
 #ifdef UFG_NATIVE_TITLE
             ufg_lsfg_wait_for_manual_close();
@@ -234,6 +254,13 @@ struct Fixture {
 #endif
         }
         if (generated) check(vmaInvalidateAllocation(allocator,staging_memory,0,bytes()),"invalidate");
+        if (generated && timing) {
+            uint64_t ticks[2]{};
+            check(vkGetQueryPoolResults(device,timing,0,2,sizeof(ticks),ticks,sizeof(ticks[0]),
+                                        VK_QUERY_RESULT_64_BIT),"timing results");
+            uint64_t mask=timestamp_bits==64 ? UINT64_MAX : (uint64_t{1}<<timestamp_bits)-1;
+            gpu_ms=double((ticks[1]-ticks[0])&mask)*timestamp_period/1000000.0;
+        }
         return generated;
     }
 
@@ -271,15 +298,22 @@ static void run_sessions(Fixture& fixture) {
                 static_cast<unsigned long long>(fixture.backend.Generated()));
 }
 
+struct UfgLsfgLive {
+    Fixture fixture;
+    explicit UfgLsfgLive(VkExtent2D extent) : fixture(extent) {}
+};
+
 #ifdef UFG_NATIVE_TITLE
-extern "C" const char* ufg_lsfg_native_probe(VkInstance instance, VkPhysicalDevice physical,
-                                            VkDevice device, VkQueue queue, uint32_t family) {
+extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevice physical,
+                                            VkDevice device, VkQueue queue, uint32_t family,
+                                            uint32_t bits, float period, UfgLsfgLive** result) {
     constexpr auto path="/data/ufg-lsfg/Lossless.dll";
     if (FILE* f=std::fopen(path,"rb")) std::fclose(f);
     else return "DLL UNAVAILABLE";
     try {
         auto shaders=read_modules(path);
-        Fixture fixture({2560,1440});
+        auto live=std::make_unique<UfgLsfgLive>(VkExtent2D{2560,1440});
+        auto& fixture=live->fixture;
         fixture.owns_device=false;
         fixture.instance=instance;
         fixture.physical=physical;
@@ -288,21 +322,78 @@ extern "C" const char* ufg_lsfg_native_probe(VkInstance instance, VkPhysicalDevi
         fixture.family=family;
         fixture.create_resources(shaders);
         run_sessions(fixture);
+        fixture.create_timing(bits,period);
+        *result=live.release();
         return "PASS - 4 OUTPUTS";
     } catch (const std::exception& e) {
         std::fprintf(stderr,"UFG_LSFG_FAIL %s\n",e.what());
         return "FAIL - SEE LOG";
     }
 }
-#else
+
+#endif
+
+extern "C" int ufg_lsfg_live_reset(UfgLsfgLive* live) {
+    try {
+        auto& fixture=live->fixture;
+        fixture.backend.Reset();
+        return !fixture.frame(0) && !fixture.frame(8);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,"UFG_LSFG_WARMUP_FAIL %s\n",e.what());
+        return 0;
+    }
+}
+
+static uint32_t bgra(uint32_t rgba) {
+    return (rgba&0xff00ff00u) | ((rgba&255u)<<16) | ((rgba>>16)&255u);
+}
+
+extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, int verify,
+                                  uint32_t* original, uint32_t* generated, double* ms) {
+    try {
+        auto& fixture=live->fixture;
+        if (!fixture.frame(current)) throw std::runtime_error("generated frame missing");
+        if (verify) fixture.compare(current,current-previous);
+        for (unsigned y=0;y<fixture.extent.height;++y) {
+            for (unsigned x=0;x<fixture.extent.width;++x) {
+                size_t index=y*fixture.extent.width+x;
+                original[index]=bgra(pixel(x,y,previous));
+                generated[index]=bgra(fixture.mapped[index]);
+            }
+        }
+        *ms=fixture.gpu_ms;
+        return 1;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,"UFG_LSFG_LIVE_FAIL %s\n",e.what());
+        return 0;
+    }
+}
+
+extern "C" void ufg_lsfg_live_close(UfgLsfgLive* live) { delete live; }
+#ifndef UFG_NATIVE_TITLE
 int main(int argc,char** argv) {
     try {
         bool full=argc==3 && std::string_view(argv[2])=="--1440p";
         if (argc!=2 && !full) throw std::runtime_error("usage: ufg_lsfg_host /path/to/Lossless.dll [--1440p]");
         auto shaders=read_modules(argv[1]);
-        Fixture fixture(full ? VkExtent2D{2560,1440} : VkExtent2D{320,192});
+        UfgLsfgLive live(full ? VkExtent2D{2560,1440} : VkExtent2D{320,192});
+        auto& fixture=live.fixture;
         fixture.start(shaders);
         run_sessions(fixture);
+        if (!fixture.timestamp_bits) throw std::runtime_error("compute timestamps unavailable");
+        fixture.create_timing(fixture.timestamp_bits,fixture.timestamp_period);
+        std::vector<uint32_t> original(fixture.bytes()/4), generated(fixture.bytes()/4);
+        for (int session=0;session<2;++session) {
+            if (!ufg_lsfg_live_reset(&live)) throw std::runtime_error("live reset failed");
+            for (int previous : {8,16}) {
+                double ms=0;
+                if (!ufg_lsfg_live_pair(&live,previous,previous+8,true,original.data(),generated.data(),&ms))
+                    throw std::runtime_error("live pair failed");
+                if (!(ms>0) || original[0]!=bgra(pixel(0,0,previous)))
+                    throw std::runtime_error("live timing or original pixel mismatch");
+                std::printf("UFG_LSFG_LIVE_PAIR gpu_ms=%.3f\n",ms);
+            }
+        }
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr,"FAIL %s\n",e.what());

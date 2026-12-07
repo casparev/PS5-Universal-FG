@@ -13,6 +13,7 @@ typedef struct {
     double elapsed, latest, mean, p95, maximum;
     uint64_t over16, over33;
     int final;
+    int lsfg_live;
 } UfgHud;
 
 static const uint8_t *ufg_glyph(char c){
@@ -70,8 +71,8 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,48,48,2200,440,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.14 - READY":s->final==1?"PS5-UFG 0.14 - RESULTS":"PS5-UFG 0.14 - LIVE",white);
-    ufg_text(pixels,w,h,72,106,4,"SYNTHETIC FG X2 / LSFG OFF",green);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.15 - READY":s->final==1?"PS5-UFG 0.15 - RESULTS":"PS5-UFG 0.15 - LIVE",white);
+    ufg_text(pixels,w,h,72,106,4,s->lsfg_live?"LSFG X2 / LIVE BACKEND":"SYNTHETIC FG X2 / LSFG OFF",green);
     if(s->elapsed>0)
         snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",
                  ufg_rate(s->real,s->elapsed),ufg_rate(s->generated,s->elapsed),ufg_rate(s->real+s->generated,s->elapsed));
@@ -87,7 +88,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
         snprintf(line,sizeof(line),"GPU MS LAST %.3f   MEAN %.3f   P95-120 %.3f   MAX %.3f",s->latest,s->mean,s->p95,s->maximum);
     else snprintf(line,sizeof(line),"GPU MS N/A");
     ufg_text(pixels,w,h,72,326,4,line,green);
-    snprintf(line,sizeof(line),"OVER 16.67 MS %" PRIu64 "   OVER 33.33 MS %" PRIu64 "   ERRORS 0",s->over16,s->over33);
+    snprintf(line,sizeof(line),"OVER 16.67 MS %" PRIu64 "   OVER 33.33 MS %" PRIu64,s->over16,s->over33);
     ufg_text(pixels,w,h,72,370,4,line,white);
     if(s->real && s->elapsed>0)
         snprintf(line,sizeof(line),"AVG SUB INTERVAL %.3f MS   DISPLAYED FPS N/A",1000*s->elapsed/(s->real+s->generated));
