@@ -8,8 +8,10 @@ upstream=$(cd "$1" && pwd)
 app=$(cd "$2" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
-[[ ${app##*/} == PPSA99276 ]]
-[[ ! -e "$out/PS5-UFG-Compute-PPSA99276.zip" ]]
+title=${app##*/}
+[[ $title == PPSA99276 || $title == PPSA99277 ]]
+package="PS5-UFG-${title}.zip"
+[[ ! -e "$out/$package" ]]
 [[ ! -e "$out/PS5-UFG-corresponding-source.tar.gz" ]]
 (cd "$app" && sha256sum --check SHA256SUMS)
 [[ -z $(git -C "$root" status --porcelain --untracked-files=no) ]]
@@ -75,18 +77,18 @@ cp "$source/REVISIONS.txt" "$app/REVISIONS.txt"
 find "$app" -type d -exec chmod 0755 {} +
 find "$app" -type f -exec chmod 0644 {} +
 chmod 0755 "$app/eboot.bin" "$app/sce_module/libc.prx"
-(cd "$(dirname "$app")" && python3 -m zipfile -c "$out/PS5-UFG-Compute-PPSA99276.zip" PPSA99276)
-python3 - "$out/PS5-UFG-Compute-PPSA99276.zip" <<'PY'
+(cd "$(dirname "$app")" && python3 -m zipfile -c "$out/$package" PPSA99276)
+python3 - "$out/$package" "$title" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
-    for name in ("PPSA99276/eboot.bin", "PPSA99276/sce_module/libc.prx"):
+    for name in (sys.argv[2]+"/eboot.bin", sys.argv[2]+"/sce_module/libc.prx"):
         assert z.getinfo(name).external_attr >> 16 & 0o777 == 0o755, name
     for entry in z.infolist():
         expected = 0o755 if entry.is_dir() or entry.filename.endswith(("/eboot.bin", ".prx")) else 0o644
         assert entry.external_attr >> 16 & 0o777 == expected, entry.filename
 print("UFG_ARCHIVE_MODES_OK")
 PY
-python3 -m zipfile -t "$out/PS5-UFG-Compute-PPSA99276.zip"
+python3 -m zipfile -t "$out/$package"
 cp "$root/tools/ufg_transfer.py" "$out/"
-(cd "$out" && sha256sum PS5-UFG-Compute-PPSA99276.zip PS5-UFG-corresponding-source.tar.gz ufg_transfer.py > SHA256SUMS && sha256sum -c SHA256SUMS)
+(cd "$out" && sha256sum $package PS5-UFG-corresponding-source.tar.gz ufg_transfer.py > SHA256SUMS && sha256sum -c SHA256SUMS)
 echo UFG_PRIVATE_TEST_BUNDLE_OK
