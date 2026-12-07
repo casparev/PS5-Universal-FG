@@ -24,6 +24,17 @@ The local WSL host gate passed 30 Python tests and five C tests. The shared
 timestamps. Each output beat both repeated-original baselines. This run used
 the CPU Vulkan driver and provides host-only timing.
 
+## Local release
+
+The WSL build of `4534e18` reused pinned RADV, verified the archive before
+linking, checked native imports and verified the app container and ZIP.
+The [native adapter](https://github.com/casparev/PS5-Universal-FG/actions/runs/47920380155)
+and [diagnostic](https://github.com/casparev/PS5-Universal-FG/actions/runs/47920380177)
+workflows passed. BFpilot verified 32 files and nine directory modes on PS5.
+The existing private runtime DLL was verified before upload. The package and
+corresponding sources remain on the PC under `build/v015-local/package`.
+The app ZIP SHA-256 is `f6120b2e7ba5786b21742e7e9531611dd556b19ad00ebd531d7b4da1dacf8795`.
+
 ## Console check
 
 Scan in ShadowMountPlus and launch PS5-UFG LSFG Live. Confirm the startup result

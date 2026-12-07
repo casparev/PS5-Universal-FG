@@ -9,8 +9,9 @@ First planned game God of War Ragnarök PPSA08330 6.006.00 (owner reported), Fav
 
 - v0.13 PPSA99281 passed all five diagnostic shader tests on the owner's console. See [Test 015](tests/PS5_SHADER_015.md).
 - v0.14 PPSA99282 passed the native 1440p LSFG startup test on the owner's PS5 with four validated outputs. The WSL build from `65fe9c2` was transferred and verified via BFpilot. The LIVE screen uses the synthetic midpoint generator. Controller stop/restart and continuous LSFG presentation remain open. See [Test 017](tests/PS5_LSFG_BACKEND_017.md).
+- v0.15 PPSA99283 uses the real LSFG backend in the continuous homebrew scene. The WSL build from `4534e18` reused pinned RADV and was transferred with readback verification. The host test passed with the live pair path and repeated history resets. Console timing, stop and restart await owner evidence. See [Test 018](tests/PS5_LSFG_LIVE_018.md).
 - For the next build use the owner's WSL environment as the primary route. Keep the pinned source, SDK and generated Mesa dispatch tables in the Linux filesystem under `~/ufg-build`. Run the pinned RADV recipe to validate reuse and repeat the native link checks. Stage and bundle on the Linux filesystem, then copy the verified package to Windows. GitHub Actions provides an independent build.
-- Integrate LSFG into the live homebrew loop. Preserve history reset and controller behavior, then measure allocation, dispatch time, submitted frames and output quality. Treat actual scanout and commercial-game access as separate validation work.
+- Capture the v0.15 RESULTS HUD and verify restart on hardware. Use the measured GPU and submission timings to prioritize optimization. The initial live path reads the generated image back and converts it to BGRA for presentation. Measure the effect of replacing that round trip with a GPU copy or conversion. Track actual scanout and commercial-game access independently.
 
 ## Previous releases and development branches
 - Stable source before handoff: main fdb070d64efb5571bdde19496314e3dd6afc4773; v0.12 build source e8039d1c9268157e56b79e9f6786db435c4ec65d.
