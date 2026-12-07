@@ -1,6 +1,7 @@
 name: Native PS5 adapter checks
 on:
   push:
+    branches: [main]
     paths:
       - 'native/**'
       - 'tools/build_native_objects.sh'

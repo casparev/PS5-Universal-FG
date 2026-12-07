@@ -1,0 +1,21 @@
+#ifndef UFG_LSFG_PREFLIGHT_HUD_H
+#define UFG_LSFG_PREFLIGHT_HUD_H
+#include "overlay.h"
+#include "lsfg_preflight.h"
+static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight *p){
+    char line[160];
+    const uint32_t bg=0xff121c2c, white=0xffe6edf7;
+    ufg_rect(pixels,w,h,48,950,2200,320,bg);
+    snprintf(line,sizeof(line),"LSFG RESOURCE PREFLIGHT %s - SHADERS NOT RUN",ufg_pf_word(ufg_pf_gate(p)));
+    ufg_text(pixels,w,h,72,970,4,line,white);
+    snprintf(line,sizeof(line),"RGBA8 %s   R8 %s   RGBA16F %s   R32F %s",ufg_pf_word(p->rgba8),ufg_pf_word(p->r8),ufg_pf_word(p->rgba16f),ufg_pf_word(p->r32f));
+    ufg_text(pixels,w,h,72,1014,4,line,white);
+    snprintf(line,sizeof(line),"BGRA8 %s   BORDER BLACK %s   WHITE %s",ufg_pf_word(p->bgra8),ufg_pf_word(p->black),ufg_pf_word(p->white));
+    ufg_text(pixels,w,h,72,1058,4,line,white);
+    snprintf(line,sizeof(line),"FP16 ADVERTISED %s   EXTENDED FORMATS %s",ufg_pf_word(p->fp16),ufg_pf_word(p->extended));
+    ufg_text(pixels,w,h,72,1102,4,line,white);
+    snprintf(line,sizeof(line),"PEAK SINGLE ALLOCATION %.2f MIB - FREED",p->peak/1048576.0);
+    ufg_text(pixels,w,h,72,1146,4,line,white);
+    ufg_text(pixels,w,h,72,1190,4,"LSFG OFF - SYNTHETIC TEST ONLY",white);
+}
+#endif

@@ -11,9 +11,11 @@
 #include <string.h>
 #include "probe.h"
 #include "display_fifo.h"
+#include "lsfg_preflight.h"
 #ifdef UFG_NATIVE_TITLE
 #include "platform.h"
 #include "continuous.h"
+#include "lsfg_preflight_hud.h"
 #include "notify.h"
 extern int sceKernelUsleep(uint32_t microseconds);
 #endif
@@ -26,6 +28,7 @@ static uint32_t scene(unsigned x,unsigned y,unsigned shift){
 }
 int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int present){
     UfgDisplay display={0};
+    UfgPreflight preflight={0};
 #ifdef UFG_NATIVE_TITLE
     double start=0, last_hud=-1;
     UfgHud hud={0};
@@ -50,9 +53,12 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     const VkDeviceSize bytes=(VkDeviceSize)W*H*4;
     int rc=2; double ms=0;
     VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="UFG midpoint",.apiVersion=VK_API_VERSION_1_0};
-    const char *instance_exts[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_DISPLAY_EXTENSION_NAME};
+    const char *instance_exts[3];uint32_t ext_count=0;
+    if(present){instance_exts[ext_count++]=VK_KHR_SURFACE_EXTENSION_NAME;instance_exts[ext_count++]=VK_KHR_DISPLAY_EXTENSION_NAME;}
+    int properties2=ufg_pf_instance_ext(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+    if(properties2)instance_exts[ext_count++]=VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME;
     VkInstanceCreateInfo ii={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,
-        .enabledExtensionCount=present?2:0,.ppEnabledExtensionNames=present?instance_exts:NULL};
+        .enabledExtensionCount=ext_count,.ppEnabledExtensionNames=instance_exts};
     VK_CHECK(vkCreateInstance(&ii,NULL,&instance));
 #ifdef UFG_USE_VOLK
     volkLoadInstance(instance);
@@ -91,6 +97,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     volkLoadDevice(dev);
 #endif
     vkGetDeviceQueue(dev,family,0,&queue);
+    preflight=ufg_pf_run(instance,physical,dev,&mem,properties2,W,H);
     if(present && !display_init(&display,physical,dev,family,W,H))goto done;
     VkDescriptorSetLayoutBinding bindings[N]={0};
     VkDescriptorBufferInfo infos[N]={0};VkWriteDescriptorSet writes[N]={0};
@@ -211,6 +218,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                         hud=ufg_snapshot(&stats,display.refresh,2);
                     }
                     ufg_hud_draw(f[0].pixels,W,H,&hud);
+                    ufg_pf_hud(f[0].pixels,W,H,&preflight);
                     for(uint32_t j=0;j<display.count+1;j++)
                         if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
                     VK_CHECK(vkQueueWaitIdle(queue));
@@ -256,7 +264,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             }
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
+                    ufg_pf_hud(f[0].pixels,W,H,&preflight);
             ufg_hud_draw(f[2].pixels,W,H,&hud);
+            ufg_pf_hud(f[2].pixels,W,H,&preflight);
             stats.overlay_seconds+=now_seconds()-before;
         }
 #endif

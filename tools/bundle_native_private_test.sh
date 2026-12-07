@@ -9,7 +9,7 @@ app=$(cd "$2" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
 title=${app##*/}
-[[ $title == PPSA99276 || $title == PPSA99277 || $title == PPSA99278 || $title == PPSA99279 ]]
+[[ $title == PPSA99276 || $title == PPSA99277 || $title == PPSA99278 || $title == PPSA99279 || $title == PPSA99280 ]]
 package="PS5-UFG-${title}.zip"
 [[ ! -e "$out/$package" ]]
 [[ ! -e "$out/PS5-UFG-corresponding-source.tar.gz" ]]
