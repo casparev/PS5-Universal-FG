@@ -193,7 +193,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
                     display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000);
                 fprintf(stderr,"%s\n",summary);
-                FILE *report=fopen("/data/ufg_PPSA99279_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99280_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
