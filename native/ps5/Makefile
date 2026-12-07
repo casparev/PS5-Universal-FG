@@ -6,10 +6,15 @@ include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 ELF := ../../build/UniversalFrameProbe.elf
 CFLAGS += -std=c11 -O2 -Wall -Wextra -Werror -I..
 
-.PHONY: all clean
+.PHONY: all clean resource
 all: $(ELF)
 $(ELF): main.c ../probe.c ../probe.h
 	mkdir -p ../../build
 	$(CC) $(CFLAGS) -o $@ main.c ../probe.c
+RESOURCE_ELF := ../../build/UniversalResourceProbe.elf
+resource: $(RESOURCE_ELF)
+$(RESOURCE_ELF): resource_probe.c
+	mkdir -p ../../build
+	$(CC) $(CFLAGS) -o $@ $<
 clean:
-	rm -f $(ELF)
+	rm -f $(ELF) $(RESOURCE_ELF)
