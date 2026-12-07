@@ -1,0 +1,15 @@
+#version 450
+// Synthetic known-motion reference, NOT LSFG or estimated optical flow.
+layout(local_size_x=16, local_size_y=16) in;
+layout(std430,set=0,binding=0) readonly buffer A { uint pixels[]; } a;
+layout(std430,set=0,binding=1) readonly buffer B { uint pixels[]; } b;
+layout(std430,set=0,binding=2) writeonly buffer C { uint pixels[]; } c;
+layout(push_constant) uniform Params { int width; int height; int half_dx; } p;
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    if(xy.x>=p.width || xy.y>=p.height) return;
+    int row=xy.y*p.width;
+    uint left=a.pixels[row+clamp(xy.x-p.half_dx,0,p.width-1)];
+    uint right=b.pixels[row+clamp(xy.x+p.half_dx,0,p.width-1)];
+    c.pixels[row+xy.x]=packUnorm4x8((unpackUnorm4x8(left)+unpackUnorm4x8(right))*0.5);
+}
