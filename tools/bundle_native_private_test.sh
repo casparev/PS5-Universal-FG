@@ -89,6 +89,26 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 print("UFG_ARCHIVE_MODES_OK")
 PY
 python3 -m zipfile -t "$out/$package"
-cp "$root/tools/ufg_transfer.py" "$out/"
+python3 - "$root/tools/ufg_transfer.py" "$out/ufg_transfer.py" "$out/$package" "$title" <<'PY'
+import hashlib, pathlib, sys
+source, target, archive, title = sys.argv[1:]
+script = pathlib.Path(source).read_text()
+digest = hashlib.sha256(pathlib.Path(archive).read_bytes()).hexdigest()
+for key, value in (("EXPECTED_TITLE", title), ("EXPECTED_SHA256", digest)):
+    anchor = key + " = None"
+    assert script.count(anchor) == 1, key
+    script = script.replace(anchor, key + " = " + repr(value), 1)
+compile(script, target, "exec")
+pathlib.Path(target).write_text(script)
+PY
+# Validate the actual generated standalone helper against the actual archive, offline.
+python3 - "$out/ufg_transfer.py" "$title" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("release_transfer", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+assert m.verified_plan(m.archive_path(None))[0] == sys.argv[2]
+print("UFG_TWO_FILE_RELEASE_OK")
+PY
 (cd "$out" && sha256sum "$package" PS5-UFG-corresponding-source.tar.gz ufg_transfer.py > SHA256SUMS && sha256sum -c SHA256SUMS)
 echo UFG_PRIVATE_TEST_BUNDLE_OK

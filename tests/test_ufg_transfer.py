@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import tempfile
 import unittest
 import zipfile
 from urllib.parse import parse_qs, urlsplit, unquote
@@ -112,6 +113,25 @@ class TransferTests(unittest.TestCase):
             m.deploy(client, *m.plan(z), resume_empty=True)
         self.assertEqual(client.items[root+"/unrelated"][2], b"keep")
         self.assertEqual(client.uploads, [])
+
+    def test_release_default_archive(self):
+        directory = pathlib.Path("/example")
+        self.assertEqual(m.archive_path(None, "PPSA99280", directory),
+                         directory / "PS5-UFG-PPSA99280.zip")
+        with self.assertRaises(ValueError):
+            m.archive_path(None, None, directory)
+
+    def test_release_binding(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "sample.zip"
+            with sample() as z:
+                path.write_bytes(z.fp.getvalue())
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(m.verified_plan(path, "PPSA99276", digest)[0], "PPSA99276")
+            with self.assertRaises(ValueError):
+                m.verified_plan(path, "PPSA99280", digest)
+            with self.assertRaises(ValueError):
+                m.verified_plan(path, "PPSA99276", "0"*64)
 
     def test_bad_checksum_rejected(self):
         with sample(corrupt=True) as z, self.assertRaises(ValueError):

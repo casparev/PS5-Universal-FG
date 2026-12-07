@@ -10,12 +10,15 @@ import json
 import re
 import stat
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote, urlencode
 
 TITLE = re.compile(r"PPSA99[0-9]{3}")
 LIMIT = 128 * 1024 * 1024
 PARENT = "/data/homebrew"
+# Filled by the private bundle builder; the repository copy stays generic.
+EXPECTED_TITLE = None
+EXPECTED_SHA256 = None
 
 
 def plan(archive):
@@ -143,16 +146,39 @@ def deploy(client, root, dirs, files, resume_empty=False):
         client.upload(PARENT + "/" + path, data, mode)
 
 
+def archive_path(argument, expected_title=EXPECTED_TITLE, script_dir=None):
+    if argument:
+        return Path(argument)
+    if not expected_title:
+        raise ValueError("specify the title ZIP when using the generic repository helper")
+    return (script_dir or Path(__file__).resolve().parent) / ("PS5-UFG-" + expected_title + ".zip")
+
+
+def verified_plan(path, expected_title=EXPECTED_TITLE, expected_sha=EXPECTED_SHA256):
+    if expected_sha:
+        digest = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected_sha:
+            raise ValueError("ZIP checksum differs from this release")
+    with zipfile.ZipFile(path) as z:
+        result = plan(z)
+    if expected_title and result[0] != expected_title:
+        raise ValueError("ZIP title differs from this release")
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive")
+    parser.add_argument("archive", nargs="?")
     parser.add_argument("--port", type=int, default=5905)
     parser.add_argument("--resume-empty", action="store_true", help="reuse only the verified empty title root left by a failed attempt")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("invalid port")
-    with zipfile.ZipFile(args.archive) as z:
-        root, dirs, files = plan(z)
+    path = archive_path(args.archive)
+    root, dirs, files = verified_plan(path)
     print("Archivio e checksum OK. Destinazione:", PARENT + "/" + root)
     print("Chiudi i giochi. Per aggiornamenti, rimuovi prima la precedente sorgente UFG dal gestore, senza toccare altri titoli.")
     if input("Confermi che non esistono altre sorgenti di questo Title ID? Scrivi SI: ").strip().upper() != "SI":
