@@ -77,7 +77,7 @@ cp "$source/REVISIONS.txt" "$app/REVISIONS.txt"
 find "$app" -type d -exec chmod 0755 {} +
 find "$app" -type f -exec chmod 0644 {} +
 chmod 0755 "$app/eboot.bin" "$app/sce_module/libc.prx"
-(cd "$(dirname "$app")" && python3 -m zipfile -c "$out/$package" PPSA99276)
+(cd "$(dirname "$app")" && python3 -m zipfile -c "$out/$package" "$title")
 python3 - "$out/$package" "$title" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -90,5 +90,5 @@ print("UFG_ARCHIVE_MODES_OK")
 PY
 python3 -m zipfile -t "$out/$package"
 cp "$root/tools/ufg_transfer.py" "$out/"
-(cd "$out" && sha256sum $package PS5-UFG-corresponding-source.tar.gz ufg_transfer.py > SHA256SUMS && sha256sum -c SHA256SUMS)
+(cd "$out" && sha256sum "$package" PS5-UFG-corresponding-source.tar.gz ufg_transfer.py > SHA256SUMS && sha256sum -c SHA256SUMS)
 echo UFG_PRIVATE_TEST_BUNDLE_OK
