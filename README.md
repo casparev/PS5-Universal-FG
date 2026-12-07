@@ -36,7 +36,9 @@ This only checks the local profile registry. The expected initial result is `UNV
 
 ## Roadmap
 
-See [architecture and milestones](docs/ARCHITECTURE.md).
+See [architecture and milestones](docs/ARCHITECTURE.md) and [LSFG feasibility notes](docs/LSFG_RESEARCH.md).
+
+The first offline frame-timing probe is available: `python tools/frame_probe.py --synthetic`. It analyzes timing and illustrative image storage, not real PS5 capture. Run its six host-side tests with `python -m unittest discover -s tests -v`.
 
 ## References
 
