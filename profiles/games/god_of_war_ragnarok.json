@@ -3,8 +3,8 @@
   "game": "God of War Ragnarök",
   "platform": "PS5",
   "priority": 1,
-  "title_id": null,
-  "game_version": null,
+  "title_id": "PPSA08330",
+  "game_version": "6.006.00",
   "target": {
     "model": "slim",
     "firmware": "13.60",
