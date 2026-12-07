@@ -2,6 +2,7 @@
 #include "lsfg_translate.h"
 #include "lsfg_native.h"
 #include "lsfg_blit.h"
+#include "overlay.h"
 #include "lsfg_sha256.h"
 #include <algorithm>
 #include <array>
@@ -62,63 +63,85 @@ uint32_t texture_pixel(int x, int y, int offset) {
     return 0xff000000u | (b<<16) | (g<<8) | r;
 }
 
-// Fixed reference lines and a moving panel keep motion and edge artifacts visible.
-uint32_t scene_pixel(int x, int y, int offset, int width, int height) {
-    const int left=width/12+offset, top=height*3/8;
-    const int panel_width=width/5, panel_height=height/4;
-    const int u=x-left, v=y-top;
-    if (u>=0 && u<panel_width && v>=0 && v<panel_height) {
-        const int edge=std::max(2,height/240);
-        if (u<edge || v<edge || u>=panel_width-edge || v>=panel_height-edge)
-            return 0xffbddbc9u;
-        const int cell=std::max(6,width/80);
-        if (v>panel_height/2 && u>panel_width/5 && u<panel_width*4/5)
-            return (u/cell)%2 ? 0xff87aada : 0xff4c729d;
-        return ((u/cell)^(v/cell))&1 ? 0xff8bab52u : 0xff7a9845u;
-    }
-    const int grid=std::max(8,width/12);
-    if (x%grid<std::max(1,width/1280) || y==height/2) return 0xff3d3027u;
-    const unsigned shade=unsigned(y*14/height);
-    return 0xff211710u+shade*0x00010101u;
-}
-
 class LiveScene {
 public:
-    explicit LiveScene(VkExtent2D extent)
-        : width(extent.width), height(extent.height), base_left(width/12),
-          top(height*3/8), panel_width(width/5), panel_height(height/4),
-          background(size_t(width)*height), panel(size_t(panel_width)*panel_height) {
-        for (int y=0;y<height;++y)
-            for (int x=0;x<width;++x)
-                background[size_t(y)*width+x]=scene_pixel(x,y,-width,width,height);
-        for (int y=0;y<panel_height;++y)
-            for (int x=0;x<panel_width;++x)
-                panel[size_t(y)*panel_width+x]=scene_pixel(base_left+x,top+y,0,width,height);
+    explicit LiveScene(VkExtent2D extent,bool night)
+        : width(extent.width), height(extent.height), canvas_width(width+camera_travel),
+          panel_width(width/6), panel_height(height/5),
+          panel_x(width/12), panel_y(height*7/16),
+          post_x(width*2/5), post_y(height/3), post_width(std::max(5,width/48)), post_height(height/3),
+          sign_x(width*3/4), sign_y(height*7/20),
+          sign_scale(std::max(1,width/640)), sign_width(54*sign_scale), sign_height(11*sign_scale),
+          city(size_t(canvas_width)*height), panel(size_t(panel_width)*panel_height),
+          post(size_t(post_width)*post_height), sign(size_t(sign_width)*sign_height) {
+        const uint32_t sky=night?0xff2e1a26u:0xff6a4e37u;
+        const uint32_t towers=night?0xff30242cu:0xff5d5148u;
+        const uint32_t windows=night?0xff89b6dcu:0xff849399u;
+        for(int y=0;y<height;++y){
+            const auto shade=uint32_t(y*20/height)*0x10101u;
+            std::fill_n(city.data()+size_t(y)*canvas_width,canvas_width,sky+shade);
+        }
+        const int road=height*5/8;
+        ufg_rect(city.data(),canvas_width,height,0,road,canvas_width,height-road,0xff292e35u);
+        const int spacing=std::max(12,width/13);
+        const int cell=std::max(3,spacing/8);
+        for(int x=0,column=0;x<canvas_width;x+=spacing,++column){
+            int building_top=height*(5+(column*7)%11+(column*3)%5)/32;
+            ufg_rect(city.data(),canvas_width,height,x,building_top,spacing-cell,road-building_top,towers);
+            for(int y=building_top+cell;y+cell<road;y+=cell*3)
+                for(int window=cell;window+cell<spacing-cell;window+=cell*2)
+                    if(((window/cell)+(y/cell)+column)%4!=0)
+                        ufg_rect(city.data(),canvas_width,height,x+window,y,cell,cell,windows);
+        }
+        const int stripe=std::max(2,height/100);
+        for(int x=0;x<canvas_width;x+=spacing)
+            ufg_rect(city.data(),canvas_width,height,x,height*13/16,spacing/2,stripe,0xffa4a2a4u);
+
+        std::fill(panel.begin(),panel.end(),night?0xff638be8u:0xff82b777u);
+        ufg_rect(panel.data(),panel_width,panel_height,0,panel_height/2,panel_width,panel_height/2,0xff375466u);
+        const int edge=std::max(2,panel_height/16);
+        for(int x=edge;x+edge*2<panel_width;x+=edge*4)
+            ufg_rect(panel.data(),panel_width,panel_height,x,edge,edge*2,panel_height/3,0xffe6d3b4u);
+        std::fill(post.begin(),post.end(),0xff2b3648u);
+        ufg_rect(post.data(),post_width,post_height,0,0,std::max(1,post_width/5),post_height,0xff788498u);
+        std::fill(sign.begin(),sign.end(),0xff222222u);
+        ufg_text(sign.data(),sign_width,sign_height,2*sign_scale,2*sign_scale,sign_scale,
+                 night?"NIGHT":"DUSK",0xffeeeeeeu);
     }
 
-    void render(int offset, uint32_t* output) const {
-        std::memcpy(output,background.data(),background.size()*sizeof(uint32_t));
-        const int left=base_left+offset;
-        const int first=std::max(0,left);
-        const int last=std::min(width,left+panel_width);
-        if (first>=last) return;
-        for (int row=0;row<panel_height;++row) {
-            const size_t dst=size_t(top+row)*width+first;
-            const size_t src=size_t(row)*panel_width+(first-left);
-            std::memcpy(output+dst,panel.data()+src,size_t(last-first)*sizeof(uint32_t));
-        }
+    void render(int offset,uint32_t* output) const {
+        const int camera=std::clamp(offset/4,0,camera_travel);
+        for(int y=0;y<height;++y)
+            std::memcpy(output+size_t(y)*width,city.data()+size_t(y)*canvas_width+camera,
+                        size_t(width)*sizeof(uint32_t));
+        place(output,panel,panel_x+offset,panel_y,panel_width,panel_height);
+        place(output,post,post_x,post_y,post_width,post_height);
+        place(output,sign,sign_x,sign_y,sign_width,sign_height);
     }
 
     uint32_t pixel(int x,int y,int offset) const {
-        const int u=x-base_left-offset, v=y-top;
-        if (u>=0 && u<panel_width && v>=0 && v<panel_height)
+        if(x>=sign_x && x<sign_x+sign_width && y>=sign_y && y<sign_y+sign_height)
+            return sign[size_t(y-sign_y)*sign_width+x-sign_x];
+        if(x>=post_x && x<post_x+post_width && y>=post_y && y<post_y+post_height)
+            return post[size_t(y-post_y)*post_width+x-post_x];
+        const int u=x-panel_x-offset, v=y-panel_y;
+        if(u>=0 && u<panel_width && v>=0 && v<panel_height)
             return panel[size_t(v)*panel_width+u];
-        return background[size_t(y)*width+x];
+        return city[size_t(y)*canvas_width+x+std::clamp(offset/4,0,camera_travel)];
     }
 
 private:
-    int width, height, base_left, top, panel_width, panel_height;
-    std::vector<uint32_t> background, panel;
+    void place(uint32_t* output,const std::vector<uint32_t>& layer,int left,int top,int w,int h) const {
+        const int first=std::max(0,left), last=std::min(width,left+w);
+        if(first>=last)return;
+        for(int y=0;y<h && top+y<height;++y)
+            std::memcpy(output+size_t(top+y)*width+first,layer.data()+size_t(y)*w+first-left,
+                        size_t(last-first)*sizeof(uint32_t));
+    }
+    static constexpr int camera_travel=240;
+    int width,height,canvas_width,panel_width,panel_height,panel_x,panel_y;
+    int post_x,post_y,post_width,post_height,sign_x,sign_y,sign_scale,sign_width,sign_height;
+    std::vector<uint32_t> city,panel,post,sign;
 };
 
 struct Fixture {
@@ -433,7 +456,7 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
 extern "C" int ufg_lsfg_live_reset(UfgLsfgLive* live,int previous,int current) {
     try {
         auto& fixture=live->fixture;
-        if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent);
+        if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,false);
         fixture.backend.Reset();
         return !fixture.frame(previous) && !fixture.frame(current);
     } catch (const std::exception& e) {
@@ -446,10 +469,20 @@ static uint32_t bgra(uint32_t rgba) {
     return (rgba&0xff00ff00u) | ((rgba&255u)<<16) | ((rgba>>16)&255u);
 }
 
+extern "C" int ufg_lsfg_live_scene(UfgLsfgLive* live,int night) {
+    try {
+        live->fixture.live_scene=std::make_unique<LiveScene>(live->fixture.extent,night!=0);
+        return 1;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,"UFG_LSFG_SCENE_FAIL %s\n",e.what());
+        return 0;
+    }
+}
+
 extern "C" int ufg_lsfg_live_original(UfgLsfgLive* live,int offset,uint32_t* original) {
     try {
         auto& fixture=live->fixture;
-        if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent);
+        if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,false);
         fixture.live_scene->render(offset,original);
         const size_t pixels=fixture.bytes()/sizeof(uint32_t);
         for (size_t i=0;i<pixels;++i) original[i]=bgra(original[i]);
@@ -537,7 +570,7 @@ static void verify_gpu_blit(UfgLsfgLive& live, std::vector<uint32_t>& expected) 
 }
 
 static void verify_renderer(VkExtent2D extent) {
-    LiveScene scene(extent);
+    LiveScene scene(extent,false);
     std::vector<uint32_t> reference(size_t(extent.width)*extent.height);
     auto actual=reference;
     double old_ms=0, new_ms=0;
@@ -545,13 +578,13 @@ static void verify_renderer(VkExtent2D extent) {
         const auto start=std::chrono::steady_clock::now();
         for (unsigned y=0;y<extent.height;++y)
             for (unsigned x=0;x<extent.width;++x)
-                reference[size_t(y)*extent.width+x]=scene_pixel(x,y,offset,extent.width,extent.height);
+                reference[size_t(y)*extent.width+x]=scene.pixel(x,y,offset);
         const auto baseline=std::chrono::steady_clock::now();
         scene.render(offset,actual.data());
         const auto optimized=std::chrono::steady_clock::now();
         old_ms+=std::chrono::duration<double,std::milli>(baseline-start).count();
         new_ms+=std::chrono::duration<double,std::milli>(optimized-baseline).count();
-        if (actual!=reference) throw std::runtime_error("optimized scene changed the input pixels");
+        if (actual!=reference) throw std::runtime_error("cached render differs from layered pixel reference");
     }
     std::printf("UFG_SCENE_RENDER_MATCH frames=6 reference_ms=%.3f cached_ms=%.3f\n",old_ms,new_ms);
 }
@@ -597,6 +630,15 @@ int main(int argc,char** argv) {
             !(resume_quality.mae<resume_quality.repeat_mae))
             throw std::runtime_error("A/B resume output failed");
         std::puts("UFG_AB_RESUME_OK");
+        const int occlusion=int(fixture.extent.width)*2/5-int(fixture.extent.width)/12;
+        const int previous=(occlusion/8)*8;
+        if (!ufg_lsfg_live_scene(&live,1) || !ufg_lsfg_live_reset(&live,previous-8,previous))
+            throw std::runtime_error("night cut warmup failed");
+        UfgLsfgQuality cut_quality{};
+        if (!ufg_lsfg_live_pair(&live,previous,previous+8,&cut_quality,original.data(),nullptr,&ms) ||
+            !(cut_quality.mae<cut_quality.repeat_mae))
+            throw std::runtime_error("night cut generated incorrect midpoint");
+        std::puts("UFG_SCENE_CUT_OK");
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr,"FAIL %s\n",e.what());

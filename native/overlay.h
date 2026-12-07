@@ -72,7 +72,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.18 - READY":s->final==1?"PS5-UFG 0.18 - RESULTS":"PS5-UFG 0.18 - LIVE",white);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.19 - READY":s->final==1?"PS5-UFG 0.19 - RESULTS":"PS5-UFG 0.19 - LIVE",white);
     const char *backend="SYNTHETIC FG X2 / LSFG OFF";
     if(s->fg_bypass)backend="FG OFF / ORIGINAL FRAMES ONLY";
     else if(s->lsfg_live){
@@ -101,6 +101,6 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
         snprintf(line,sizeof(line),"AVG SUB INTERVAL %.3f MS   DISPLAYED FPS N/A",1000*s->elapsed/(s->real+s->generated));
     else snprintf(line,sizeof(line),"AVG SUB INTERVAL N/A");
     ufg_text(pixels,w,h,72,414,4,line,white);
-    ufg_text(pixels,w,h,72,454,4,s->final?"CROSS START - NEW TEST / PS MENU CLOSE":"SQUARE TOGGLE FG / CIRCLE STOP",white);
+    ufg_text(pixels,w,h,72,454,4,s->final?"CROSS START - NEW TEST / PS MENU CLOSE":"SQUARE TOGGLE FG / TRIANGLE SCENE / CIRCLE STOP",white);
 }
 #endif
