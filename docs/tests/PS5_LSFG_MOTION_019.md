@@ -21,6 +21,16 @@ outputs over two sessions with direction reversals. The mean RGB error for
 each output was 0.0644–0.1886. The better repeated-original baseline was
 0.3772–0.3809. Device timing and output quality remain to be checked on PS5.
 
+## Owner hardware result
+
+The v0.16 LIVE photo recorded 3,052 total submissions at 27.90/s, with
+1.088 ms mean GPU time and zero quality ties or losses in 16 sampled checks.
+The owner's separately retrieved session 4 stop report recorded 90 total
+submissions in 3.281 seconds, 27.433 submissions/s, 1.099 ms mean GPU time,
+and 0.073556 MAE against a 0.380867 repeat baseline. The report confirms a
+stopped fourth session with fresh counters. See [Test 020](PS5_LSFG_RENDER_020.md)
+for the scene renderer optimization and capture support.
+
 ## Local release
 
 The WSL build of `9f6afb1` reused pinned RADV, passed native import and ZIP

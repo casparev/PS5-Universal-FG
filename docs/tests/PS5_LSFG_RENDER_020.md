@@ -25,3 +25,16 @@ CIRCLE freezes the result and writes a 1280×720 BMP of the app buffer
 including the HUD. Retrieve `PPSA99285-*.log` and
 `PPSA99285-*-results-*.bmp` via BFpilot after stopping. The BMP records the
 app's submitted image. Actual scanout remains unmeasured.
+
+## Local release
+
+The WSL build of `bef5478` reused pinned RADV and verified linking, imports,
+container integrity and the two-file installer. The local BMP test verified
+dimensions, payload size and color conversion. On PS5, BFpilot verified
+32 files and nine directory modes. The ZIP, installer and source archive
+are in `build/v017-local/package`. App ZIP SHA-256
+`ae34ddf523c37270d55c4c291def97e890a1c9b789f5b9fd5cb82e679b01aee3`.
+The [native adapter](https://github.com/casparev/PS5-Universal-FG/actions/runs/47923508392)
+and [diagnostic](https://github.com/casparev/PS5-Universal-FG/actions/runs/47923508281)
+workflows passed. First native results, log creation and BMP retrieval await
+the owner's run.
