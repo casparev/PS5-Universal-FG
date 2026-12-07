@@ -17,7 +17,10 @@ static uint32_t scene(unsigned x,unsigned y,unsigned shift){
     return (x>=600+shift && x<920+shift && y>=500 && y<820)
         ? UINT32_C(0xff40c0ff) : UINT32_C(0xff201008);
 }
-int ufg_midpoint_run(const char *shader_path){
+int ufg_midpoint_sequence(const char *shader_path, unsigned pairs){
+    if(pairs==0 || pairs>120)return 2;
+    double samples[120]={0}, sum=0, maximum=0;
+    unsigned over16=0, over33=0;
     VkInstance instance=0; VkPhysicalDevice physical=0,*devices=NULL;
     VkDevice dev=0; VkQueue queue=0; VkQueueFamilyProperties *families=NULL;
     VkDescriptorSetLayout layout=0; VkDescriptorPool dp=0; VkDescriptorSet set=0;
@@ -77,9 +80,6 @@ int ufg_midpoint_run(const char *shader_path){
         bindings[i]=(VkDescriptorSetLayoutBinding){.binding=i,.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.descriptorCount=1,.stageFlags=VK_SHADER_STAGE_COMPUTE_BIT};
         infos[i]=(VkDescriptorBufferInfo){.buffer=f[i].buffer,.range=bytes};
     }
-    for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++){
-        size_t k=(size_t)y*W+x;f[0].pixels[k]=scene(x,y,0);f[1].pixels[k]=scene(x,y,DX);f[2].pixels[k]=0;
-    }
     VkDescriptorSetLayoutCreateInfo li={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,.bindingCount=N,.pBindings=bindings};
     VK_CHECK(vkCreateDescriptorSetLayout(dev,&li,NULL,&layout));
     VkDescriptorPoolSize ps={.type=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.descriptorCount=N};
@@ -106,7 +106,7 @@ int ufg_midpoint_run(const char *shader_path){
     VK_CHECK(vkAllocateCommandBuffers(dev,&ca,&cmd));
     VkFenceCreateInfo fi={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};VK_CHECK(vkCreateFence(dev,&fi,NULL,&fence));
     VkQueryPoolCreateInfo qpi={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,.queryType=VK_QUERY_TYPE_TIMESTAMP,.queryCount=2};VK_CHECK(vkCreateQueryPool(dev,&qpi,NULL,&qp));
-    VkCommandBufferBeginInfo cb={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    VkCommandBufferBeginInfo cb={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=0};
     VK_CHECK(vkBeginCommandBuffer(cmd,&cb));
     vkCmdResetQueryPool(cmd,qp,0,2);
     vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);
@@ -119,14 +119,36 @@ int ufg_midpoint_run(const char *shader_path){
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&mb,0,NULL,0,NULL);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd};
-    VK_CHECK(vkQueueSubmit(queue,1,&si,fence));
-    VK_CHECK(vkWaitForFences(dev,1,&fence,VK_TRUE,UINT64_C(30000000000)));
-    VK_CHECK(vkGetQueryPoolResults(dev,qp,0,2,sizeof(ticks),ticks,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT));
-    if(!ufg_timestamp_ms(ticks[0],ticks[1],bits,props.limits.timestampPeriod,&ms))goto done;
-    size_t errors=0;
-    for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,DX/2))errors++;
-    fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
-    if(errors)goto done;
+    for(unsigned p=0;p<pairs;p++){
+        /* Consecutive real frames move right by 8 pixels, remaining inside the image. */
+        const unsigned shift=p*DX;
+        for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++){
+            size_t k=(size_t)y*W+x;
+            f[0].pixels[k]=scene(x,y,shift);
+            f[1].pixels[k]=scene(x,y,shift+DX);
+            f[2].pixels[k]=0;
+        }
+        VK_CHECK(vkResetFences(dev,1,&fence));
+        VK_CHECK(vkQueueSubmit(queue,1,&si,fence));
+        VK_CHECK(vkWaitForFences(dev,1,&fence,VK_TRUE,UINT64_C(30000000000)));
+        VK_CHECK(vkGetQueryPoolResults(dev,qp,0,2,sizeof(ticks),ticks,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT));
+        if(!ufg_timestamp_ms(ticks[0],ticks[1],bits,props.limits.timestampPeriod,&ms))goto done;
+        size_t errors=0;
+        for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
+            if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,shift+DX/2))errors++;
+        fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
+        if(errors)goto done;
+        samples[p]=ms;sum+=ms;if(ms>maximum)maximum=ms;
+        if(ms>1000.0/60.0)over16++;
+        if(ms>1000.0/30.0)over33++;
+    }
+    for(unsigned i=1;i<pairs;i++){
+        double v=samples[i];unsigned j=i;
+        while(j && samples[j-1]>v){samples[j]=samples[j-1];j--;}
+        samples[j]=v;
+    }
+    fprintf(stderr,"UFG_SEQUENCE_METRICS pairs=%u generated=%u mean_ms=%.6f p95_ms=%.6f max_ms=%.6f over_16_67=%u over_33_33=%u\n",
+            pairs,pairs,sum/pairs,samples[(pairs*95+99)/100-1],maximum,over16,over33);
     fputs("UFG_MIDPOINT_OK known motion only; no presentation or LSFG\n",stderr);rc=0;
 done:
     if(file)fclose(file);free(code);free(families);free(devices);
@@ -151,12 +173,16 @@ done:
     return rc;
 }
 
+int ufg_midpoint_run(const char *shader_path){return ufg_midpoint_sequence(shader_path,1);}
+
 #ifndef UFG_NO_MAIN
 int main(int argc,char **argv){
-    if(argc!=2){fprintf(stderr,"usage: %s midpoint.spv\n",argv[0]);return 2;}
+    if(argc!=2 && argc!=3){fprintf(stderr,"usage: %s midpoint.spv [pairs]\n",argv[0]);return 2;}
+    unsigned pairs=1;
+    if(argc==3){char *end=NULL;unsigned long n=strtoul(argv[2],&end,10);if(!end || *end || !n || n>120)return 2;pairs=(unsigned)n;}
 #ifdef UFG_USE_VOLK
     if(volkInitialize()!=VK_SUCCESS){fputs("No Vulkan loader\n",stderr);return 2;}
 #endif
-    return ufg_midpoint_run(argv[1]);
+    return ufg_midpoint_sequence(argv[1],pairs);
 }
 #endif
