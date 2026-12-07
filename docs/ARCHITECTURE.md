@@ -36,3 +36,7 @@ God of War Ragnarök (Favor Quality, 2160p/30 FPS target) precedes Cyberpunk 207
 - GPU scheduling, HDR, UI ghosting and display refresh constraints.
 - PS4 backward compatibility may need an entirely different backend.
 - Game patching is explicitly out of scope. No automatic installation is implemented yet.
+
+## Native graphics direction (v0.6)
+
+The owner's native FSR4 showcase rendered at 2560x1440 and reported 60 FPS; ELF-context direct memory returned zero. Native application and control payload are separate components. The controlled prototype targets 1440p (not a commercial-game resolution override). See [midpoint reference](tests/PS5_MIDPOINT_005.md). The first compute shader uses known synthetic motion and validates the exact output on host Vulkan. This is a pipeline diagnostic only, not a new FG backend or LSFG. Native RADV build, app installation and display integration remain outstanding. Keep all existing game constraints.
