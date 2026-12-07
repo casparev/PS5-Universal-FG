@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "targets": [
+    {
+      "model": "slim",
+      "firmware": "13.60",
+      "environment": "relapse",
+      "status": "unverified",
+      "backend": null
+    }
+  ]
+}
