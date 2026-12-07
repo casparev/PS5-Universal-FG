@@ -37,18 +37,31 @@ for name in title_main midpoint probe volk platform; do
     [[ -s "$out/$name.o" ]]
     objects+=("$out/$name.o")
 done
-"$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \
-    --version-script "$vulkan/tooling/native/app-symbols.map" --exclude-libs=ALL \
-    -e _start -o "$out/link/ufg-native.elf" "$out/link/crt.o" "${objects[@]}" \
-    "$out/link/libSceAgc.so" "$out/link/libSceAgcDriver.so" \
-    "${radv_link_inputs[@]}" --as-needed "$sdk"/target/lib/*.so
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+link_title() {
+    "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \
+        --version-script "$vulkan/tooling/native/app-symbols.map" --exclude-libs=ALL \
+        -e _start -o "$1" "$out/link/crt.o" "${objects[@]}" "${@:2}" \
+        "$out/link/libSceAgc.so" "$out/link/libSceAgcDriver.so" \
+        "${radv_link_inputs[@]}" --as-needed "$sdk"/target/lib/*.so
+}
+link_title "$out/link/provisional.elf"
+readelf --dyn-syms -W "$out/link/provisional.elf" > "$out/link-before-dynsym.txt"
+python3 "$root/tools/mesa_weak_dispatch.py" "$out/link-before-dynsym.txt" \
+    "$vulkan/.deps/work/radv-build-ps5-release" "$out/link/optional-dispatch.S" "$out/link-optional-dispatch.txt"
+"$cc" -c "$out/link/optional-dispatch.S" -o "$out/link/optional-dispatch.o"
+link_title "$out/link/ufg-native.elf" "$out/link/optional-dispatch.o"
+readelf --dyn-syms -W "$out/link/ufg-native.elf" > "$out/link-after-dynsym.txt"
+python3 "$root/tools/mesa_weak_dispatch.py" "$out/link-before-dynsym.txt" \
+    "$vulkan/.deps/work/radv-build-ps5-release" "$out/link/optional-dispatch.S" "$out/link-optional-dispatch.txt" \
+    --after "$out/link-after-dynsym.txt"
 # Verify ELF and report the dynamic imports. No console container or installable artifact yet.
 readelf -h "$out/link/ufg-native.elf" | tee "$out/link-header.txt"
 readelf -d "$out/link/ufg-native.elf" > "$out/link-dynamic.txt"
 readelf -Ws "$out/link/ufg-native.elf" > "$out/link-symbols.txt"
 # Refuse unresolved dynamic imports that are absent from actual title modules.
 imports=$(comm -23 \
-    <("$sdk/bin/llvm-nm" -D --undefined-only "$out/link/ufg-native.elf" | awk '$1=="U" {sub(/@.*/, "", $2); print $2}' | sort -u) \
+    <(readelf --dyn-syms -W "$out/link/ufg-native.elf" | awk '$7=="UND" && NF>=8 {sub(/@.*/, "", $8); print $8}' | sort -u) \
     <(for library in "$sdk"/target/lib/*.so "$out/link/libSceAgc.so" "$out/link/libSceAgcDriver.so"; do
         case ${library##*/} in libkernel_sys.so|libScePosixForWebKit.so) continue;; esac
         "$sdk/bin/llvm-nm" -D --defined-only "$library" | awk '{print $NF}'
