@@ -23,3 +23,7 @@ Expected UFG_NATIVE_LINK_OK means link and import gate completed. It is not a co
 - Separate 60 Hz presentation/pacing test, then LSFG evaluation. No capture of commercial-game frames yet.
 
 A successful link is not proof of GPU access, PS5 firmware compatibility, or frame generation at 60 FPS. No download/install instruction until a package is verified.
+
+## Verified CI result
+
+Run 47798473539, job 146558126580: completed successfully. Native objects passed, RADV release archive built at 1ba9874f4786, final ELF identified as DYN (position-independent executable), x86-64, import gate passed: `UFG_NATIVE_LINK_OK (not packaged, not hardware tested)`. Diagnostic artifact 16048993946 contains evidence only, not an executable. No PS5 execution or graphics presentation tested.
