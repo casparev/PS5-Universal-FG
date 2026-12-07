@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers glslang-tools
       - run: python3 -m unittest discover -s tests -v
       - run: cmake -S . -B build -DUFG_VULKAN_PROBE=ON -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build --parallel
@@ -21,6 +21,11 @@ jobs:
           icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -n "$icd"
           VK_ICD_FILENAMES="$icd" timeout 60s ./build/ufg_vulkan_probe
+      - name: 1440p midpoint verification on CPU Vulkan driver
+        run: |
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd"
+          VK_ICD_FILENAMES="$icd" timeout 60s ./build/ufg_vulkan_midpoint ./build/midpoint.spv
   ps5-toolchain:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
