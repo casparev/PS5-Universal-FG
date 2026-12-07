@@ -7,10 +7,13 @@ extern "C" {
 typedef struct UfgLsfgLive UfgLsfgLive;
 const char *ufg_lsfg_native_open(VkInstance, VkPhysicalDevice, VkDevice, VkQueue, uint32_t,
                                   uint32_t, float, UfgLsfgLive **);
-int ufg_lsfg_live_reset(UfgLsfgLive *);
+int ufg_lsfg_live_reset(UfgLsfgLive *,int previous,int current);
+int ufg_lsfg_live_original(UfgLsfgLive *,int offset,uint32_t *output);
 typedef struct { double mae, repeat_mae; } UfgLsfgQuality;
 int ufg_lsfg_live_pair(UfgLsfgLive *, int previous, int current, UfgLsfgQuality *,
                       uint32_t *original, uint32_t *generated, double *ms);
+VkImage ufg_lsfg_live_output(UfgLsfgLive *);
+int ufg_lsfg_live_read_output(UfgLsfgLive *,uint32_t *output);
 void ufg_lsfg_live_close(UfgLsfgLive *);
 #ifdef __cplusplus
 }

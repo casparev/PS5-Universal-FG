@@ -16,13 +16,14 @@ static void ufg_advance(UfgMotion *m){
     else if(m->shift==0)m->direction=1;
 }
 typedef struct {
-    uint64_t pairs,over16,over33;
+    uint64_t pairs,generated,over16,over33;
     unsigned cursor,used;
     double sum,latest,maximum,elapsed,overlay_seconds;
+    double prepare_seconds,present_seconds;
     double samples[UFG_WINDOW];
 } UfgContinuous;
 static void ufg_record(UfgContinuous *s,double ms,double elapsed){
-    s->pairs++;
+    s->pairs++;s->generated++;
     s->sum+=ms;s->latest=ms;s->elapsed=elapsed;
     if(ms>s->maximum)s->maximum=ms;
     if(ms>1000.0/60)s->over16++;
@@ -31,9 +32,13 @@ static void ufg_record(UfgContinuous *s,double ms,double elapsed){
     s->cursor=(s->cursor+1)%UFG_WINDOW;
     if(s->used<UFG_WINDOW)s->used++;
 }
+static void ufg_record_original(UfgContinuous *s,double elapsed){
+    s->pairs++;
+    s->elapsed=elapsed;
+}
 static UfgHud ufg_snapshot(const UfgContinuous *s,unsigned refresh,int state){
-    return (UfgHud){.real=s->pairs,.generated=s->pairs,.refresh=refresh,
-        .elapsed=s->elapsed,.latest=s->latest,.mean=s->pairs?s->sum/s->pairs:0,
+    return (UfgHud){.real=s->pairs,.generated=s->generated,.refresh=refresh,
+        .elapsed=s->elapsed,.latest=s->latest,.mean=s->generated?s->sum/s->generated:0,
         .p95=ufg_p95(s->samples,s->used),.maximum=s->maximum,
         .over16=s->over16,.over33=s->over33,.final=state};
 }

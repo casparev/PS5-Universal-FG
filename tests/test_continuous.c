@@ -19,6 +19,11 @@ int main(void){
     assert(ufg_rate(h.real,h.elapsed)>29.99 && ufg_rate(h.real,h.elapsed)<30.01);
     memset(&s,0,sizeof(s));
     assert(ufg_snapshot(&s,59940,2).real==0);
+    for(unsigned i=0;i<60;i++)ufg_record_original(&s,(i+1)/29.97);
+    h=ufg_snapshot(&s,59940,1);
+    assert(h.real==60 && h.generated==0 && s.used==0);
+    assert(h.mean==0 && h.p95==0 && h.maximum==0);
+    assert(ufg_rate(h.real,h.elapsed)>29.96 && ufg_rate(h.real,h.elapsed)<29.98);
     puts("UFG_CONTINUOUS_TEST_OK");
     return 0;
 }

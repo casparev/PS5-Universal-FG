@@ -88,7 +88,9 @@ static int display_init(UfgDisplay *d,VkPhysicalDevice gpu,VkDevice dev,uint32_t
     DTRY(vkCreateFence(dev,&fi,NULL,&d->fence));
     return 1;
 }
-static int display_frame(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,uint32_t w,uint32_t h){
+#include "lsfg_blit.h"
+static int display_frame_source(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,uint32_t w,uint32_t h,
+                                VkImage generated,const VkBufferImageCopy *hud,uint32_t hud_count){
     uint32_t i=0;
     DTRY(vkAcquireNextImageKHR(dev,d->swap,UINT64_C(2000000000),d->acquired,0,&i));
     if(i>=d->count)return 0;
@@ -105,7 +107,17 @@ static int display_frame(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,u
     vkCmdPipelineBarrier(d->cmd,VK_PIPELINE_STAGE_HOST_BIT|VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT,0,1,&source,0,NULL,1,&barrier);
     VkBufferImageCopy copy={.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.imageExtent={w,h,1}};
-    vkCmdCopyBufferToImage(d->cmd,src,d->images[i],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+    if(generated){
+        ufg_blit_generated(d->cmd,generated,d->images[i],w,h);
+        VkImageMemoryBarrier overlay=barrier;
+        overlay.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        overlay.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(d->cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             0,0,NULL,0,NULL,1,&overlay);
+        vkCmdCopyBufferToImage(d->cmd,src,d->images[i],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,hud_count,hud);
+    }else{
+        vkCmdCopyBufferToImage(d->cmd,src,d->images[i],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+    }
     barrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;barrier.dstAccessMask=0;
     barrier.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;barrier.newLayout=VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     vkCmdPipelineBarrier(d->cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,NULL,0,NULL,1,&barrier);
@@ -123,6 +135,10 @@ static int display_frame(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,u
     d->submitted++;
     return 1;
 }
+static int display_frame(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,uint32_t w,uint32_t h){
+    return display_frame_source(d,dev,queue,src,w,h,VK_NULL_HANDLE,NULL,0);
+}
+
 static void display_destroy(UfgDisplay *d,VkInstance instance,VkDevice dev){
     if(dev){
         if(d->fence)vkDestroyFence(dev,d->fence,NULL);

@@ -13,7 +13,7 @@ typedef struct {
     double elapsed, latest, mean, p95, maximum;
     uint64_t over16, over33;
     int final;
-    int lsfg_live;
+    int lsfg_live, lsfg_gpu, fg_bypass;
 } UfgHud;
 
 static const uint8_t *ufg_glyph(char c){
@@ -66,13 +66,20 @@ static double ufg_p95(const double *v,unsigned n){
     }
     return sorted[(n*95+99)/100-1];
 }
+enum { UFG_HUD_X=48,UFG_HUD_Y=48,UFG_HUD_WIDTH=2200,UFG_HUD_HEIGHT=440 };
 static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s){
     const uint32_t bg=0xff121c2c, white=0xffe6edf7, blue=0xff8abfff, green=0xff65dca9;
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
-    ufg_rect(pixels,w,h,48,48,2200,440,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.17 - READY":s->final==1?"PS5-UFG 0.17 - RESULTS":"PS5-UFG 0.17 - LIVE",white);
-    ufg_text(pixels,w,h,72,106,4,s->lsfg_live?(s->final==1?"LSFG X2 / FROZEN GENERATED FRAME":"LSFG X2 / LIVE BACKEND"):"SYNTHETIC FG X2 / LSFG OFF",green);
+    ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.18 - READY":s->final==1?"PS5-UFG 0.18 - RESULTS":"PS5-UFG 0.18 - LIVE",white);
+    const char *backend="SYNTHETIC FG X2 / LSFG OFF";
+    if(s->fg_bypass)backend="FG OFF / ORIGINAL FRAMES ONLY";
+    else if(s->lsfg_live){
+        if(s->final==1)backend=s->lsfg_gpu?"LSFG X2 / FROZEN GENERATED / GPU BLIT":"LSFG X2 / FROZEN GENERATED / CPU COPY";
+        else backend=s->lsfg_gpu?"LSFG X2 / LIVE / GPU BLIT":"LSFG X2 / LIVE / CPU COPY";
+    }
+    ufg_text(pixels,w,h,72,106,4,backend,green);
     if(s->elapsed>0)
         snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",
                  ufg_rate(s->real,s->elapsed),ufg_rate(s->generated,s->elapsed),ufg_rate(s->real+s->generated,s->elapsed));
@@ -84,7 +91,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     ufg_text(pixels,w,h,72,238,4,line,white);
     snprintf(line,sizeof(line),"MODE %.3f HZ   SCANOUT FPS N/A   HDMI N/A",s->refresh/1000.0);
     ufg_text(pixels,w,h,72,282,4,line,white);
-    if(s->real)
+    if(s->generated)
         snprintf(line,sizeof(line),"GPU MS LAST %.3f   MEAN %.3f   P95-120 %.3f   MAX %.3f",s->latest,s->mean,s->p95,s->maximum);
     else snprintf(line,sizeof(line),"GPU MS N/A");
     ufg_text(pixels,w,h,72,326,4,line,green);
@@ -94,6 +101,6 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
         snprintf(line,sizeof(line),"AVG SUB INTERVAL %.3f MS   DISPLAYED FPS N/A",1000*s->elapsed/(s->real+s->generated));
     else snprintf(line,sizeof(line),"AVG SUB INTERVAL N/A");
     ufg_text(pixels,w,h,72,414,4,line,white);
-    ufg_text(pixels,w,h,72,454,4,s->final?"CROSS START - NEW TEST / PS MENU CLOSE":"CIRCLE STOP - NO TIME LIMIT",white);
+    ufg_text(pixels,w,h,72,454,4,s->final?"CROSS START - NEW TEST / PS MENU CLOSE":"SQUARE TOGGLE FG / CIRCLE STOP",white);
 }
 #endif

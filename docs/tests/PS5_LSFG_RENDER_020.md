@@ -53,4 +53,6 @@ stops. The third screenshot was opened and matched the third stop report.
 The longest session reported 1.063 ms rolling p95 and 1.066 ms maximum
 GPU pipeline time. Its last sample reached 0.083915 RGB MAE against a
 0.379033 repeat baseline. The display mode was 59.940 Hz. Scanout and
-HDMI remained N/A. Local evidence is under `build/v017-local/evidence`.
+HDMI remained N/A. The owner independently reported a 60 FPS PerfBar
+reading in the v0.17 test. The reading is an external overlay observation.
+Local evidence is under `build/v017-local/evidence`.

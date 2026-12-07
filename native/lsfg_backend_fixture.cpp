@@ -1,6 +1,7 @@
 #include "lsfg_backend.h"
 #include "lsfg_translate.h"
 #include "lsfg_native.h"
+#include "lsfg_blit.h"
 #include "lsfg_sha256.h"
 #include <algorithm>
 #include <array>
@@ -276,41 +277,30 @@ struct Fixture {
         timestamp_period=period;
     }
 
-    bool frame(int offset) {
-        if (live_scene) live_scene->render(offset,mapped);
-        else {
-            for (unsigned y=0;y<extent.height;++y)
-                for (unsigned x=0;x<extent.width;++x)
-                    mapped[size_t(y)*extent.width+x]=texture_pixel(x,y,offset);
-        }
-        check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush");
+    void begin_commands() {
         check(vkResetCommandBuffer(cmd,0),"reset command buffer");
         VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         check(vkBeginCommandBuffer(cmd,&begin),"begin");
-        VkImage input=backend.FrameImage();
-        constexpr auto transfer=VK_PIPELINE_STAGE_TRANSFER_BIT, compute=VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-        transition(input,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                   VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,0,transfer,VK_ACCESS_TRANSFER_WRITE_BIT);
+    }
+
+    VkBufferImageCopy image_region() const {
         VkBufferImageCopy copy{};
         copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
         copy.imageExtent={extent.width,extent.height,1};
-        vkCmdCopyBufferToImage(cmd,staging,input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
-        transition(input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,
-                   transfer,VK_ACCESS_TRANSFER_WRITE_BIT,compute,VK_ACCESS_SHADER_READ_BIT);
-        if (timing) {
-            vkCmdResetQueryPool(cmd,timing,0,2);
-            vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,0);
-        }
-        bool generated=backend.Record(cmd);
-        if (timing) vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,1);
-        if (generated) {
-            transition(backend.OutputImage(),VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       compute,VK_ACCESS_SHADER_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
-            vkCmdCopyImageToBuffer(cmd,backend.OutputImage(),VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,staging,1,&copy);
-            VkMemoryBarrier host{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-            host.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT; host.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
-            vkCmdPipelineBarrier(cmd,transfer,VK_PIPELINE_STAGE_HOST_BIT,0,1,&host,0,nullptr,0,nullptr);
-        }
+        return copy;
+    }
+
+    void record_readback(VkImage image) {
+        const auto copy=image_region();
+        vkCmdCopyImageToBuffer(cmd,image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,staging,1,&copy);
+        VkMemoryBarrier host{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+        host.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT; host.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,
+                             0,1,&host,0,nullptr,0,nullptr);
+    }
+
+    void finish_commands(bool readback) {
         check(vkEndCommandBuffer(cmd),"end");
         VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         submit.commandBufferCount=1; submit.pCommandBuffers=&cmd;
@@ -325,7 +315,38 @@ struct Fixture {
             std::_Exit(2);
 #endif
         }
-        if (generated) check(vmaInvalidateAllocation(allocator,staging_memory,0,bytes()),"invalidate");
+        if (readback) check(vmaInvalidateAllocation(allocator,staging_memory,0,bytes()),"invalidate");
+    }
+
+    bool frame(int offset,bool readback=true) {
+        if (live_scene) live_scene->render(offset,mapped);
+        else {
+            for (unsigned y=0;y<extent.height;++y)
+                for (unsigned x=0;x<extent.width;++x)
+                    mapped[size_t(y)*extent.width+x]=texture_pixel(x,y,offset);
+        }
+        check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush");
+        begin_commands();
+        VkImage input=backend.FrameImage();
+        constexpr auto transfer=VK_PIPELINE_STAGE_TRANSFER_BIT, compute=VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        transition(input,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,0,transfer,VK_ACCESS_TRANSFER_WRITE_BIT);
+        const auto copy=image_region();
+        vkCmdCopyBufferToImage(cmd,staging,input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+        transition(input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,
+                   transfer,VK_ACCESS_TRANSFER_WRITE_BIT,compute,VK_ACCESS_SHADER_READ_BIT);
+        if (timing) {
+            vkCmdResetQueryPool(cmd,timing,0,2);
+            vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,0);
+        }
+        bool generated=backend.Record(cmd);
+        if (timing) vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,1);
+        if (generated) {
+            transition(backend.OutputImage(),VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       compute,VK_ACCESS_SHADER_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
+            if (readback) record_readback(backend.OutputImage());
+        }
+        finish_commands(generated && readback);
         if (generated && timing) {
             uint64_t ticks[2]{};
             check(vkGetQueryPoolResults(device,timing,0,2,sizeof(ticks),ticks,sizeof(ticks[0]),
@@ -409,12 +430,12 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
 
 #endif
 
-extern "C" int ufg_lsfg_live_reset(UfgLsfgLive* live) {
+extern "C" int ufg_lsfg_live_reset(UfgLsfgLive* live,int previous,int current) {
     try {
         auto& fixture=live->fixture;
         if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent);
         fixture.backend.Reset();
-        return !fixture.frame(0) && !fixture.frame(8);
+        return !fixture.frame(previous) && !fixture.frame(current);
     } catch (const std::exception& e) {
         std::fprintf(stderr,"UFG_LSFG_WARMUP_FAIL %s\n",e.what());
         return 0;
@@ -425,18 +446,31 @@ static uint32_t bgra(uint32_t rgba) {
     return (rgba&0xff00ff00u) | ((rgba&255u)<<16) | ((rgba>>16)&255u);
 }
 
+extern "C" int ufg_lsfg_live_original(UfgLsfgLive* live,int offset,uint32_t* original) {
+    try {
+        auto& fixture=live->fixture;
+        if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent);
+        fixture.live_scene->render(offset,original);
+        const size_t pixels=fixture.bytes()/sizeof(uint32_t);
+        for (size_t i=0;i<pixels;++i) original[i]=bgra(original[i]);
+        return 1;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,"UFG_LSFG_ORIGINAL_FAIL %s\n",e.what());
+        return 0;
+    }
+}
+
 extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, UfgLsfgQuality* quality,
                                   uint32_t* original, uint32_t* generated, double* ms) {
     try {
         auto& fixture=live->fixture;
-        if (!fixture.frame(current)) throw std::runtime_error("generated frame missing");
+        if (!fixture.frame(current,quality || generated)) throw std::runtime_error("generated frame missing");
         if (quality) *quality=fixture.compare(current,current-previous);
         fixture.live_scene->render(previous,original);
         const size_t pixels=fixture.bytes()/sizeof(uint32_t);
-        for (size_t i=0;i<pixels;++i) {
-            original[i]=bgra(original[i]);
-            generated[i]=bgra(fixture.mapped[i]);
-        }
+        for (size_t i=0;i<pixels;++i) original[i]=bgra(original[i]);
+        if (generated)
+            for (size_t i=0;i<pixels;++i) generated[i]=bgra(fixture.mapped[i]);
         *ms=fixture.gpu_ms;
         return 1;
     } catch (const std::exception& e) {
@@ -445,8 +479,63 @@ extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, 
     }
 }
 
+extern "C" VkImage ufg_lsfg_live_output(UfgLsfgLive* live) {
+    return live->fixture.backend.OutputImage();
+}
+
+extern "C" int ufg_lsfg_live_read_output(UfgLsfgLive* live,uint32_t* output) {
+    try {
+        auto& fixture=live->fixture;
+        fixture.begin_commands();
+        fixture.record_readback(fixture.backend.OutputImage());
+        fixture.finish_commands(true);
+        const size_t pixels=fixture.bytes()/sizeof(uint32_t);
+        for (size_t i=0;i<pixels;++i) output[i]=bgra(fixture.mapped[i]);
+        return 1;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,"UFG_LSFG_CAPTURE_FAIL %s\n",e.what());
+        return 0;
+    }
+}
+
 extern "C" void ufg_lsfg_live_close(UfgLsfgLive* live) { delete live; }
 #ifndef UFG_NATIVE_TITLE
+static void verify_gpu_blit(UfgLsfgLive& live, std::vector<uint32_t>& expected) {
+    auto& fixture=live.fixture;
+    if (!ufg_lsfg_live_read_output(&live,expected.data()))
+        throw std::runtime_error("deferred capture failed");
+
+    VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    image.imageType=VK_IMAGE_TYPE_2D;
+    image.format=VK_FORMAT_B8G8R8A8_UNORM;
+    image.extent={fixture.extent.width,fixture.extent.height,1};
+    image.mipLevels=image.arrayLayers=1;
+    image.samples=VK_SAMPLE_COUNT_1_BIT;
+    image.tiling=VK_IMAGE_TILING_OPTIMAL;
+    image.usage=VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    VmaAllocationCreateInfo memory{};
+    memory.usage=VMA_MEMORY_USAGE_AUTO;
+    struct Target {
+        VmaAllocator allocator;
+        VkImage image{};
+        VmaAllocation allocation{};
+        ~Target() { if (image) vmaDestroyImage(allocator,image,allocation); }
+    } target{fixture.allocator};
+    check(vmaCreateImage(fixture.allocator,&image,&memory,&target.image,&target.allocation,nullptr),"blit target");
+    constexpr auto transfer=VK_PIPELINE_STAGE_TRANSFER_BIT;
+    fixture.begin_commands();
+    fixture.transition(target.image,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,0,transfer,VK_ACCESS_TRANSFER_WRITE_BIT);
+    ufg_blit_generated(fixture.cmd,ufg_lsfg_live_output(&live),target.image,fixture.extent.width,fixture.extent.height);
+    fixture.transition(target.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       transfer,VK_ACCESS_TRANSFER_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
+    fixture.record_readback(target.image);
+    fixture.finish_commands(true);
+    if (!std::equal(expected.begin(),expected.end(),fixture.mapped))
+        throw std::runtime_error("GPU BGRA blit differs from CPU conversion");
+    std::puts("UFG_GPU_BLIT_MATCH");
+}
+
 static void verify_renderer(VkExtent2D extent) {
     LiveScene scene(extent);
     std::vector<uint32_t> reference(size_t(extent.width)*extent.height);
@@ -481,7 +570,7 @@ int main(int argc,char** argv) {
         fixture.create_timing(fixture.timestamp_bits,fixture.timestamp_period);
         std::vector<uint32_t> original(fixture.bytes()/4), generated(fixture.bytes()/4);
         for (int session=0;session<2;++session) {
-            if (!ufg_lsfg_live_reset(&live)) throw std::runtime_error("live reset failed");
+            if (!ufg_lsfg_live_reset(&live,0,8)) throw std::runtime_error("live reset failed");
             int previous=8;
             for (int current : {16,24,16,8,0}) {
                 double ms=0;
@@ -496,6 +585,18 @@ int main(int argc,char** argv) {
                 previous=current;
             }
         }
+        double ms=0;
+        if (!ufg_lsfg_live_pair(&live,0,8,nullptr,original.data(),nullptr,&ms))
+            throw std::runtime_error("live frame without readback failed");
+        verify_gpu_blit(live,generated);
+        if (!ufg_lsfg_live_original(&live,40,original.data()) ||
+            !ufg_lsfg_live_reset(&live,40,48))
+            throw std::runtime_error("A/B resume warmup failed");
+        UfgLsfgQuality resume_quality{};
+        if (!ufg_lsfg_live_pair(&live,48,56,&resume_quality,original.data(),nullptr,&ms) ||
+            !(resume_quality.mae<resume_quality.repeat_mae))
+            throw std::runtime_error("A/B resume output failed");
+        std::puts("UFG_AB_RESUME_OK");
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr,"FAIL %s\n",e.what());

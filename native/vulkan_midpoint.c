@@ -35,13 +35,16 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
 #ifdef UFG_NATIVE_TITLE
     UfgShaderReport shaders={0};
     UfgLsfgLive *lsfg=NULL;
+    int gpu_present=0, fg_enabled=1;
+    unsigned last_original_shift=0;
+    const char *present_path="CPU";
     UfgLsfgQuality last_quality={0};
     uint64_t quality_checks=0, quality_worse=0;
     char quality_line[140]="";
     UfgEvidence evidence={0};
     double next_log=5;
     const char *lsfg_status="UNSUPPORTED FEATURES";
-    double start=0, last_hud=-1;
+    double start=0, last_hud=-1, pair_start=0;
     UfgHud hud={0};
     UfgContinuous stats={0};
     UfgMotion motion={0,1};
@@ -146,6 +149,16 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     }
     fprintf(stderr,"UFG_LSFG_NATIVE %s\n",lsfg_status);
 #endif
+#ifdef UFG_NATIVE_TITLE
+    if(lsfg){
+        VkFormatProperties rgba,bgra;
+        vkGetPhysicalDeviceFormatProperties(physical,VK_FORMAT_R8G8B8A8_UNORM,&rgba);
+        vkGetPhysicalDeviceFormatProperties(physical,VK_FORMAT_B8G8R8A8_UNORM,&bgra);
+        gpu_present=vkCmdBlitImage && (rgba.optimalTilingFeatures&VK_FORMAT_FEATURE_BLIT_SRC_BIT) &&
+                    (bgra.optimalTilingFeatures&VK_FORMAT_FEATURE_BLIT_DST_BIT);
+        present_path=gpu_present?"GPU_BLIT":"CPU";
+    }
+#endif
     if(present && !display_init(&display,physical,dev,family,W,H))goto done;
     VkDescriptorSetLayoutBinding bindings[N]={0};
     VkDescriptorBufferInfo infos[N]={0};VkWriteDescriptorSet writes[N]={0};
@@ -210,6 +223,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     if(present){
         ufg_evidence_open(&evidence);
         ufg_evidence_log(&evidence,lsfg_status);
+        ufg_evidence_log(&evidence,present_path);
         if(!pad_open())fputs("UFG_PAD_WAITING player0\n",stderr);
         fputs("UFG_CONTINUOUS_READY cross_start circle_stop\n",stderr);
         fflush(stderr);
@@ -229,37 +243,47 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 }
                 uint32_t current=readings[j].buttons;
                 if(!pad_armed){
-                    if(!(current&(PAD_CROSS|PAD_CIRCLE)))pad_armed=1;
+                    if(!(current&(PAD_CROSS|PAD_CIRCLE|PAD_SQUARE)))pad_armed=1;
                 }else pressed|=current&~previous;
                 previous=current;
             }
             if(!(pad_players()&1u)){pad_armed=0;previous=0;pressed=0;}
-            if(running && (pressed&PAD_CIRCLE)){
-                running=0;screen_dirty=1;
+            int toggle=running && (pressed&PAD_SQUARE) && !(pressed&PAD_CIRCLE);
+            if(running && (toggle || (pressed&PAD_CIRCLE))){
+                if(!toggle){running=0;screen_dirty=1;}
                 hud=ufg_snapshot(&stats,display.refresh,1);
                 char summary[896];
-                snprintf(summary,sizeof(summary),"UFG_CONTINUOUS_STOP session=%" PRIu64 " quality_checks=%" PRIu64 " quality_worse=%" PRIu64 " real=%" PRIu64 " generated=%" PRIu64 " total=%" PRIu64 " last_mae=%.6f last_repeat_mae=%.6f elapsed_s=%.6f original_sub_s=%.3f generated_sub_s=%.3f total_sub_s=%.3f mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_last120_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f scanout=N/A lsfg=%s",
-                    session,lsfg?quality_checks:stats.pairs,quality_worse,stats.pairs,stats.pairs,stats.pairs*2,last_quality.mae,last_quality.repeat_mae,stats.elapsed,
-                    ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
-                    display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000,lsfg?"LIVE":"OFF");
+                snprintf(summary,sizeof(summary),"UFG_CONTINUOUS_STOP session=%" PRIu64 " quality_checks=%" PRIu64 " quality_worse=%" PRIu64 " real=%" PRIu64 " generated=%" PRIu64 " total=%" PRIu64 " last_mae=%.6f last_repeat_mae=%.6f elapsed_s=%.6f original_sub_s=%.3f generated_sub_s=%.3f total_sub_s=%.3f mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_last120_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f prepare_mean_ms=%.3f present_mean_ms=%.3f present_path=%s scanout=N/A lsfg=%s reason=%s",
+                    session,lsfg?quality_checks:stats.generated,quality_worse,stats.pairs,stats.generated,stats.pairs+stats.generated,last_quality.mae,last_quality.repeat_mae,stats.elapsed,
+                    ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.generated,stats.elapsed),ufg_rate(stats.pairs+stats.generated,stats.elapsed),
+                    display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000,
+                    stats.pairs?stats.prepare_seconds*1000/stats.pairs:0,
+                    stats.pairs?stats.present_seconds*1000/stats.pairs:0,fg_enabled?present_path:"ORIGINAL_ONLY",
+                    fg_enabled&&lsfg?"LIVE":"OFF",toggle?"TOGGLE":"CIRCLE");
                 fprintf(stderr,"%s\n",summary);
                 ufg_evidence_log(&evidence,summary);
-                FILE *report=fopen("/data/ufg_PPSA99285_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99286_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
                     fprintf(stderr,"UFG_LOCAL_REPORT %s\n",written>0 && closed==0?"OK":"UNAVAILABLE");
                 }else fputs("UFG_LOCAL_REPORT UNAVAILABLE\n",stderr);
                 fflush(stderr);
-            }else if(!running && (pressed&PAD_CROSS)){
+            }
+            if(toggle || (!running && (pressed&PAD_CROSS) && !(pressed&PAD_CIRCLE))){
                 memset(&stats,0,sizeof(stats));
                 last_quality=(UfgLsfgQuality){0};
                 quality_checks=quality_worse=0;
                 quality_line[0]=0;
-                motion=(UfgMotion){0,1};
-                if(lsfg){
-                    if(!ufg_lsfg_live_reset(lsfg))goto done;
-                    ufg_advance(&motion);
+                if(toggle){
+                    fg_enabled=!fg_enabled;
+                    if(fg_enabled && lsfg && !ufg_lsfg_live_reset(lsfg,last_original_shift,motion.shift))goto done;
+                }else{
+                    motion=(UfgMotion){0,1};
+                    if(fg_enabled && lsfg){
+                        if(!ufg_lsfg_live_reset(lsfg,0,ufg_next_shift(&motion)))goto done;
+                        ufg_advance(&motion);
+                    }
                 }
                 display.submitted=0;
                 running=1;session++;last_hud=-1;
@@ -267,7 +291,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 fprintf(stderr,"UFG_CONTINUOUS_START session=%" PRIu64 "\n",session);
                 fflush(stderr);
                 char line[128];
-                snprintf(line,sizeof(line),"START session=%" PRIu64 " mode=%s",session,lsfg?"LSFG":"SYNTHETIC");
+                snprintf(line,sizeof(line),"START session=%" PRIu64 " mode=%s",session,fg_enabled?(lsfg?"LSFG":"SYNTHETIC"):"ORIGINAL_ONLY");
                 ufg_evidence_log(&evidence,line);
                 next_log=5;
                 start=now_seconds();
@@ -279,8 +303,11 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                             f[0].pixels[(size_t)y*W+x]=scene(x,y,0);
                         hud=ufg_snapshot(&stats,display.refresh,2);
                     }
+                    hud.fg_bypass=!fg_enabled;
                     hud.lsfg_live=lsfg!=NULL;
-                    Frame *frozen=lsfg && stats.pairs ? &f[2] : &f[0];
+                    hud.lsfg_gpu=gpu_present;
+                    Frame *frozen=lsfg && stats.generated ? &f[2] : &f[0];
+                    if(gpu_present && stats.generated && !ufg_lsfg_live_read_output(lsfg,frozen->pixels))goto done;
                     ufg_hud_draw(frozen->pixels,W,H,&hud);
                     ufg_pf_hud(frozen->pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
                     for(uint32_t j=0;j<display.count+1;j++)
@@ -303,10 +330,22 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             shift=p*DX;next=shift+DX;mid=shift+DX/2;
         }
 #ifdef UFG_NATIVE_TITLE
-        if(present && lsfg){
+        if(present)pair_start=now_seconds();
+        if(present && !fg_enabled){
+            const double due=start+stats.pairs*(2000.0/display.refresh);
+            double wait=due-now_seconds();
+            if(wait>0)sceKernelUsleep((uint32_t)(wait*1000000.0));
+            pair_start=now_seconds();
+            if(lsfg){
+                if(!ufg_lsfg_live_original(lsfg,shift,f[0].pixels))goto done;
+            }else{
+                for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
+                    f[0].pixels[(size_t)y*W+x]=scene(x,y,shift);
+            }
+        }else if(present && lsfg){
             /* The interval is coprime to the 240-frame motion cycle. */
             UfgLsfgQuality *sample=stats.pairs%97==0 ? &last_quality : NULL;
-            if(!ufg_lsfg_live_pair(lsfg,shift,next,sample,f[0].pixels,f[2].pixels,&ms))goto done;
+            if(!ufg_lsfg_live_pair(lsfg,shift,next,sample,f[0].pixels,gpu_present?NULL:f[2].pixels,&ms))goto done;
             if(sample){
                 quality_checks++;
                 quality_worse+=sample->mae>=sample->repeat_mae;
@@ -345,30 +384,62 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 hud=ufg_snapshot(&stats,display.refresh,0);
                 last_hud=t;
             }
+            hud.fg_bypass=!fg_enabled;
             hud.lsfg_live=lsfg!=NULL;
+            hud.lsfg_gpu=gpu_present;
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
             ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
-            ufg_hud_draw(f[2].pixels,W,H,&hud);
-            ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
+            if(fg_enabled){
+                ufg_hud_draw(f[2].pixels,W,H,&hud);
+                ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
+            }
             stats.overlay_seconds+=now_seconds()-before;
         }
 #endif
-        if(present && (!display_frame(&display,dev,queue,f[0].buffer,W,H) ||
-                        !display_frame(&display,dev,queue,f[2].buffer,W,H)))goto done;
+#ifdef UFG_NATIVE_TITLE
+        double present_start=present?now_seconds():0;
+#endif
+        if(present){
+            if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
+#ifdef UFG_NATIVE_TITLE
+            if(fg_enabled){
+            if(gpu_present){
+                const VkBufferImageCopy regions[]={
+                    {.bufferOffset=(UFG_HUD_Y*W+UFG_HUD_X)*4,.bufferRowLength=W,
+                     .imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},
+                     .imageOffset={UFG_HUD_X,UFG_HUD_Y,0},.imageExtent={UFG_HUD_WIDTH,UFG_HUD_HEIGHT,1}},
+                    {.bufferOffset=(UFG_PF_Y*W+UFG_PF_X)*4,.bufferRowLength=W,
+                     .imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},
+                     .imageOffset={UFG_PF_X,UFG_PF_Y,0},.imageExtent={UFG_PF_WIDTH,UFG_PF_HEIGHT,1}}
+                };
+                if(!display_frame_source(&display,dev,queue,f[2].buffer,W,H,ufg_lsfg_live_output(lsfg),regions,2))goto done;
+            }else
+#endif
+            if(!display_frame(&display,dev,queue,f[2].buffer,W,H))goto done;
+#ifdef UFG_NATIVE_TITLE
+            }
+#endif
+        }
 #ifdef UFG_NATIVE_TITLE
         if(present){
-            ufg_record(&stats,ms,now_seconds()-start);
-            if(display.submitted!=stats.pairs*2)goto done;
+            double presented=now_seconds();
+            stats.prepare_seconds+=present_start-pair_start;
+            stats.present_seconds+=presented-present_start;
+            if(fg_enabled)ufg_record(&stats,ms,presented-start);
+            else ufg_record_original(&stats,presented-start);
+            last_original_shift=shift;
+            if(display.submitted!=stats.pairs+stats.generated)goto done;
             if(stats.elapsed>=next_log){
                 UfgHud sample=ufg_snapshot(&stats,display.refresh,0);
-                char line[320];
+                char line[400];
                 snprintf(line,sizeof(line),"SAMPLE session=%" PRIu64 " elapsed=%.3f pairs=%" PRIu64
-                         " total_sub_s=%.3f gpu_mean_ms=%.3f gpu_p95_ms=%.3f gpu_max_ms=%.3f"
-                         " quality_checks=%" PRIu64 " quality_worse=%" PRIu64 " last_mae=%.6f repeat_mae=%.6f",
-                         session,stats.elapsed,stats.pairs,ufg_rate(stats.pairs*2,stats.elapsed),
+                         " generated_submitted=%" PRIu64 " total_sub_s=%.3f gpu_mean_ms=%.3f gpu_p95_ms=%.3f gpu_max_ms=%.3f"
+                         " quality_checks=%" PRIu64 " quality_worse=%" PRIu64 " last_mae=%.6f repeat_mae=%.6f prepare_mean_ms=%.3f present_mean_ms=%.3f",
+                         session,stats.elapsed,stats.pairs,stats.generated,ufg_rate(stats.pairs+stats.generated,stats.elapsed),
                          sample.mean,sample.p95,sample.maximum,quality_checks,quality_worse,
-                         last_quality.mae,last_quality.repeat_mae);
+                         last_quality.mae,last_quality.repeat_mae,
+                         stats.prepare_seconds*1000/stats.pairs,stats.present_seconds*1000/stats.pairs);
                 ufg_evidence_log(&evidence,line);
                 next_log=stats.elapsed+5;
             }
