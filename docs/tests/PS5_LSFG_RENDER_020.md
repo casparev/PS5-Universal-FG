@@ -36,5 +36,21 @@ are in `build/v017-local/package`. App ZIP SHA-256
 `ae34ddf523c37270d55c4c291def97e890a1c9b789f5b9fd5cb82e679b01aee3`.
 The [native adapter](https://github.com/casparev/PS5-Universal-FG/actions/runs/47923508392)
 and [diagnostic](https://github.com/casparev/PS5-Universal-FG/actions/runs/47923508281)
-workflows passed. First native results, log creation and BMP retrieval await
-the owner's run.
+workflows passed.
+
+## Owner hardware result
+
+BFpilot retrieved one log and three 1280×720 RESULTS BMPs directly from the
+console. The log shows three LSFG sessions with fresh counters and successful
+stops. The third screenshot was opened and matched the third stop report.
+
+| Session | Elapsed (s) | Original + generated | Total submissions/s | Mean GPU (ms) | Quality ties or losses |
+|---|---:|---:|---:|---:|---:|
+| 1 | 24.860 | 745 + 745 | 59.936 | 1.060 | 0/8 |
+| 2 | 9.147 | 274 + 274 | 59.912 | 1.059 | 0/3 |
+| 3 | 46.907 | 1,406 + 1,406 | 59.949 | 1.058 | 0/15 |
+
+The longest session reported 1.063 ms rolling p95 and 1.066 ms maximum
+GPU pipeline time. Its last sample reached 0.083915 RGB MAE against a
+0.379033 repeat baseline. The display mode was 59.940 Hz. Scanout and
+HDMI remained N/A. Local evidence is under `build/v017-local/evidence`.
