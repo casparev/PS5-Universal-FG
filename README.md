@@ -16,6 +16,14 @@ Target environment reported by the project owner: PS5 Slim, firmware 13.60, Rela
 
 Generated frames do not increase game simulation or input sampling rates.
 
+## Scope: frame generation only
+
+No FPS unlocks, game patches, dynamic resolution overrides, graphics quality changes, or modified game executables. Preserve the game's native rendering settings and simulation rate. Frame capture and presentation integration must be validated separately; game-specific compatibility metadata is allowed, but must not contain gameplay patches.
+
+LSFG is the first planned generator. MihawkGen and image-only optical-flow interpolation are later optional backends. Begin with 2x at stock 30 FPS on a 60 Hz display, subject to GPU headroom and measured latency.
+
+Lossless Scaling is proprietary: require a legitimately obtained user copy and verify applicable terms before integration or distribution. Do not bundle its DLL, extracted shaders, or private packs.
+
 ## Host-side profile check
 
 Requires Python 3. Run from the repository root:
@@ -34,6 +42,10 @@ See [architecture and milestones](docs/ARCHITECTURE.md).
 
 - https://github.com/Swordpdf/ps5-mvfg/releases/tag/v0.9
 - https://github.com/Swordpdf/ps5-framegen
+- https://github.com/Lilpez/LPZ-Framegen
+- https://github.com/gangouskhan/gk-lzp-lsfg
+- https://lsfg-vk.dev/
+- https://github.com/mihawk-99/PS5_MihawkGen
 
 References are for research; no third-party source or proprietary binaries are bundled. Verify upstream licenses before reuse. A distribution license for this project has not yet been selected.
 
