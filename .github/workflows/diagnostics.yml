@@ -26,6 +26,13 @@ jobs:
           icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -n "$icd"
           VK_ICD_FILENAMES="$icd" timeout 60s ./build/ufg_vulkan_midpoint ./build/midpoint.spv
+      - name: 120-pair reference sequence, offscreen only
+        run: |
+          set -o pipefail
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd"
+          VK_ICD_FILENAMES="$icd" timeout 180s ./build/ufg_vulkan_midpoint ./build/midpoint.spv 120 2>&1 | tee build/sequence.log
+          grep -q "UFG_SEQUENCE_METRICS pairs=120 generated=120" build/sequence.log
   ps5-toolchain:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
