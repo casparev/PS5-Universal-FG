@@ -1,0 +1,67 @@
+name: Native RADV link gate
+on:
+  push:
+    paths:
+      - '.github/workflows/native-radv.yml'
+      - 'tools/check_native_link.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  radv-link:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev libclang-18-dev libclang-cpp18-dev libclang-rt-18-dev libllvmspirvlib-18-dev libclc-18-dev libclc-18 spirv-tools glslang-tools ninja-build pkg-config bison flex python3-venv rsync unzip wget zlib1g-dev libexpat1-dev
+          python3 -m venv "$RUNNER_TEMP/mesa-venv"
+          "$RUNNER_TEMP/mesa-venv/bin/pip" install 'meson==1.10.0' 'Mako==1.3.10' 'PyYAML==6.0.2' 'packaging==25.0'
+          echo "$RUNNER_TEMP/mesa-venv/bin" >> "$GITHUB_PATH"
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+      - name: Fetch exact upstream source revisions
+        run: |
+          set -euxo pipefail
+          fetch_pin() {
+            git init "$1"
+            git -C "$1" remote add origin "https://github.com/$2.git"
+            git -C "$1" fetch --depth 1 origin "$3"
+            git -C "$1" checkout --detach FETCH_HEAD
+            test "$(git -C "$1" rev-parse HEAD)" = "$3"
+          }
+          fetch_pin "$RUNNER_TEMP/PS5_Vulkan" mihawk-99/PS5_Vulkan 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
+          fetch_pin "$RUNNER_TEMP/PS5_Mesa" mihawk-99/PS5_Mesa 1ba9874f478657ccf6da72ce55f0260164cc0bd0
+          fetch_pin "$RUNNER_TEMP/PS5_VulkanTemplate" mihawk-99/PS5_VulkanTemplate 91179df760df1e6c6f2d4d172bc435319d79ff3c
+          fetch_pin "$RUNNER_TEMP/PS5_PayloadSDK" mihawk-99/PS5_PayloadSDK 611893fc25ef3e138f5bc2c90d829d8b58174cd2
+          git -C "$RUNNER_TEMP/PS5_PayloadSDK" fetch --depth 1 origin b83202be73e930050e00de0f1b4d9ec46c0391bf
+          git -C "$RUNNER_TEMP/PS5_PayloadSDK" cat-file -e b83202be73e930050e00de0f1b4d9ec46c0391bf^{commit}
+      - name: Install pinned SDKs
+        run: |
+          bash "$RUNNER_TEMP/PS5_Vulkan/tools/setup-native-dependencies.sh"
+          bash "$RUNNER_TEMP/PS5_VulkanTemplate/ps5/tools/setup-sdk.sh"
+      - name: Build native compute objects
+        run: |
+          bash tools/build_native_objects.sh "$RUNNER_TEMP/PS5_VulkanTemplate" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects
+      - name: Compile pinned RADV release archive
+        env:
+          CC: clang-18
+          CXX: clang++-18
+        run: bash "$RUNNER_TEMP/PS5_Vulkan/tools/build-radv.sh" release
+      - name: Link and verify native application ELF
+        run: bash tools/check_native_link.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects
+      - name: Collect diagnostic evidence only
+        if: always()
+        run: |
+          mkdir -p build/native-evidence
+          for f in "$RUNNER_TEMP"/PS5_Vulkan/.deps/work/*.log "$RUNNER_TEMP"/PS5_Vulkan/.deps/native/radv-release/PROVENANCE.txt build/native-objects/link-*.txt; do
+            if [[ -f "$f" ]]; then cp "$f" build/native-evidence/; fi
+          done
+          echo "No executable distributed; native link is not a hardware test." > build/native-evidence/README.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radv-link-diagnostics
+          path: build/native-evidence/
+          if-no-files-found: error
