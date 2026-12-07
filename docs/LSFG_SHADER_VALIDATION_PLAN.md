@@ -19,3 +19,6 @@ Pinned PS5_Vulkan 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc tools/build-radv.sh r
 
 ## Remaining independent blocker
 Actual completed VideoOut flips should be correlated with original/generated presentation IDs and measurement windows. No other process access. Commercial-game frame access and coexistence without patches or reservation changes remain unverified; native app success does not prove universal applicability.
+
+## First implementation
+Standalone host-only Vulkan 1.2 validation executable and original GLSL shader variants for RGBA8/R8/RGBA16F/R32F and explicit FP16. Uses 16x16 test images, two compute passes with image write/read barrier, coherent SSBO readback, known stripe pattern, linear midpoint and black/white border samples, arithmetic expected 0.875. Explicit 8 MiB allocation cap per case, 5 s fence timeout with host process termination if pending. Shader compilation and spirv-val are CI gates. This is intentionally a small format/semantics fixture, not 1440p performance or LSFG. Native device feature setup, Volk integration, native HUD and full-resolution validation remain future work; no change to main or native packaging.

@@ -1,0 +1,41 @@
+#version 450
+#ifdef TEST_FP16
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#endif
+#ifndef IMAGE_FORMAT
+#define IMAGE_FORMAT rgba8
+#endif
+layout(local_size_x=8,local_size_y=8) in;
+layout(IMAGE_FORMAT,set=0,binding=0) uniform image2D target_image;
+layout(set=0,binding=1) uniform sampler2D black_sampler;
+layout(set=0,binding=2) uniform sampler2D white_sampler;
+layout(std430,set=0,binding=3) buffer Result { float values[]; } result;
+layout(push_constant) uniform Params { uint phase; } params;
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent=imageSize(target_image);
+    if(any(greaterThanEqual(p,extent)))return;
+    if(params.phase==0){
+        float v=float(p.x&1);
+        imageStore(target_image,p,vec4(v,1.0-v,0.0,1.0));
+    }else{
+        uint i=uint(p.y*extent.x+p.x);
+        result.values[i]=imageLoad(target_image,p).r;
+        if(i==0){
+            uint n=uint(extent.x*extent.y);
+            // At the boundary between texels 0 and 1, linear interpolation is 0.5.
+            vec2 uv=vec2(1.0,0.5)/vec2(extent);
+            float mid=textureLod(black_sampler,uv,0.0).r;
+            result.values[n]=mid;
+            result.values[n+1]=textureLod(black_sampler,vec2(-1.0),0.0).r;
+            result.values[n+2]=textureLod(white_sampler,vec2(-1.0),0.0).r;
+#ifdef TEST_FP16
+            float16_t a=float16_t(mid);
+            float16_t b=a*float16_t(1.5)+float16_t(0.125);
+            result.values[n+3]=float(b);
+#else
+            result.values[n+3]=mid*1.5+0.125;
+#endif
+        }
+    }
+}

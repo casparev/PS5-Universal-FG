@@ -45,6 +45,33 @@ if(UFG_VULKAN_PROBE)
   add_executable(ufg_vulkan_probe native/vulkan_probe.c)
   target_link_libraries(ufg_vulkan_probe PRIVATE ufg_probe Vulkan::Vulkan)
   find_program(UFG_GLSLANG glslangValidator REQUIRED)
+  find_program(UFG_SPIRV_VAL spirv-val REQUIRED)
+  add_executable(test_lsfg_shader_oracle tests/test_lsfg_shader_oracle.c)
+  target_include_directories(test_lsfg_shader_oracle PRIVATE native)
+  if(NOT MSVC)
+    target_compile_options(test_lsfg_shader_oracle PRIVATE -UNDEBUG)
+  else()
+    target_compile_options(test_lsfg_shader_oracle PRIVATE /UNDEBUG)
+  endif()
+  add_test(NAME lsfg_shader_oracle COMMAND test_lsfg_shader_oracle)
+  set(UFG_SHADER_VALIDATION_FILES)
+  foreach(format rgba8 r8 rgba16f r32f fp16)
+    set(defines -DIMAGE_FORMAT=${format})
+    if(format STREQUAL "fp16")
+      set(defines -DIMAGE_FORMAT=rgba8 -DTEST_FP16=1)
+    endif()
+    set(out "${CMAKE_CURRENT_BINARY_DIR}/validation_${format}.spv")
+    add_custom_command(OUTPUT "${out}"
+      COMMAND ${UFG_GLSLANG} -V --target-env vulkan1.2 ${defines}
+        ${CMAKE_CURRENT_SOURCE_DIR}/native/shaders/lsfg_validation.comp -o "${out}"
+      COMMAND ${UFG_SPIRV_VAL} --target-env vulkan1.2 "${out}"
+      DEPENDS native/shaders/lsfg_validation.comp VERBATIM)
+    list(APPEND UFG_SHADER_VALIDATION_FILES "${out}")
+  endforeach()
+  add_custom_target(ufg_validation_shaders DEPENDS ${UFG_SHADER_VALIDATION_FILES})
+  add_executable(ufg_shader_validation native/lsfg_shader_validation.c)
+  target_link_libraries(ufg_shader_validation PRIVATE Vulkan::Vulkan)
+  add_dependencies(ufg_shader_validation ufg_validation_shaders)
   add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/midpoint.spv
     COMMAND ${UFG_GLSLANG} -V ${CMAKE_CURRENT_SOURCE_DIR}/native/shaders/midpoint.comp -o ${CMAKE_CURRENT_BINARY_DIR}/midpoint.spv
     DEPENDS native/shaders/midpoint.comp VERBATIM)
