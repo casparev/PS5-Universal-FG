@@ -16,6 +16,10 @@
 - Initial test: controlled homebrew at stock 30 FPS, 60 Hz SDR, 2x interpolation. Record real and generated FPS independently, GPU cost, dropped frames, pacing, latency and artifacts. If timing or resource requirements are not met, fall back to native output.
 - Never bundle proprietary Lossless Scaling binaries, extracted shader packs or assets.
 
+## First commercial-game candidate
+
+God of War Ragnarök (Favor Quality, 2160p/30 FPS target) precedes Cyberpunk 2077. Controlled homebrew capture and presentation validation remains mandatory before testing a commercial title. See [test plan](tests/GOD_OF_WAR_RAGNAROK.md).
+
 ## Milestones
 
 - M0: repository, profile format and PC-only compatibility checker.
