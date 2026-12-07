@@ -40,6 +40,10 @@ See [architecture and milestones](docs/ARCHITECTURE.md) and [LSFG feasibility no
 
 The first offline frame-timing probe is available: `python tools/frame_probe.py --synthetic`. It analyzes timing and illustrative image storage, not real PS5 capture. Run its six host-side tests with `python -m unittest discover -s tests -v`.
 
+## Native diagnostic v0.2
+
+The portable C11 probe core and host tests are now available. See [native probe instructions and limitations](docs/NATIVE_PROBE.md). The optional Vulkan standalone image allocation/clear experiment is implemented in source only and remains uncompiled and untested. No PS5 payload or game capture is available yet.
+
 ## References
 
 - https://github.com/Swordpdf/ps5-mvfg/releases/tag/v0.9
