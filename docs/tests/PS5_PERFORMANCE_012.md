@@ -1,0 +1,8 @@
+# Test 012 — PS5-UFG Performance v0.10
+
+New candidate PPSA99278, contentVersion 01.000.010. Keep installed PPSA99276 and PPSA99277. No commercial games, LSFG, graphics overrides, memory budget changes or game frame capture.
+
+- Same 120-pair 1440p known-motion oracle. HUD composed into coherent title-owned source/output buffers only after all pixels checked, and before copy/present. HUD stats snapshot refreshed every 0.5s, counts/rates over same elapsed window, GPU latest/mean/p95/max, submission interval, resolution, selected mode. Scanout and HDMI independent measurements N/A. No per-pair logs except first, every 30, and failures. CPU composition cost measured separately and included in benchmark wall time. Not a game or LSFG benchmark.
+- Freeze statistics before repeated final result presents; exclude these from benchmark. Final frame held with idle GPU and sleeping thread until user closes app from PS menu. On error return to main and sleep for manual close. Avoid pinned platform.c catchReturnFromMain LoadExec("exit") path which failed twice in Test 011. This is a deliberate manual-close workaround, not a verified clean automatic exit fix. No changes to system process or service.
+- Summary in klog, best-effort latest title-specific /data/ufg_PPSA99278_performance.log (may not be writable in sandbox), explicit success/failure marker. Preserve standalone BFpilot transfer and verified mode/hash checks.
+- Acceptance: host HUD clipping/rate/p95 tests, native object compile, private packaging with corresponding source, owner photo of live and final HUD, kernel summary and manual close observation. No hardware evidence until owner test. Title ID provisional; verify no collision.

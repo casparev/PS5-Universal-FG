@@ -13,6 +13,9 @@
 #include "display_fifo.h"
 #ifdef UFG_NATIVE_TITLE
 #include "platform.h"
+#include "overlay.h"
+#include "notify.h"
+extern int sceKernelUsleep(uint32_t microseconds);
 #endif
 #define VK_CHECK(call) do { VkResult r=(call); if(r!=VK_SUCCESS){fprintf(stderr,"%s: %d\n",#call,r);goto done;} } while(0)
 enum { W=2560,H=1440,N=3,DX=8 };
@@ -24,7 +27,8 @@ static uint32_t scene(unsigned x,unsigned y,unsigned shift){
 int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int present){
     UfgDisplay display={0};
 #ifdef UFG_NATIVE_TITLE
-    double start=0;
+    double start=0, last_hud=-1, hud_seconds=0;
+    UfgHud hud={0};
 #endif
     if(pairs==0 || pairs>120)return 2;
     double samples[120]={0}, sum=0, maximum=0;
@@ -158,8 +162,27 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         size_t errors=0;
         for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
             if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,shift+DX/2))errors++;
+#ifdef UFG_NATIVE_TITLE
+        if(!present || errors || p==0 || (p+1)%30==0)
+#endif
         fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
         if(errors)goto done;
+#ifdef UFG_NATIVE_TITLE
+        if(present){
+            double t=now_seconds();
+            if(last_hud<0 || t-last_hud>=0.5){
+                hud=(UfgHud){.real=p,.generated=p,.refresh=display.refresh,
+                    .elapsed=p?t-start:0,.latest=p?samples[p-1]:0,
+                    .mean=p?sum/p:0,.p95=ufg_p95(samples,p),.maximum=maximum,
+                    .over16=over16,.over33=over33};
+                last_hud=t;
+            }
+            double before=now_seconds();
+            ufg_hud_draw(f[0].pixels,W,H,&hud);
+            ufg_hud_draw(f[2].pixels,W,H,&hud);
+            hud_seconds+=now_seconds()-before;
+        }
+#endif
         if(present && (!display_frame(&display,dev,queue,f[0].buffer,W,H) ||
                         !display_frame(&display,dev,queue,f[2].buffer,W,H)))goto done;
         samples[p]=ms;sum+=ms;if(ms>maximum)maximum=ms;
@@ -179,7 +202,36 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         fprintf(stderr,"UFG_PRESENT_SUBMITTED real=%u generated=%u total=%u refresh_millihz=%u\n",pairs,pairs,display.submitted,display.refresh);
 #ifdef UFG_NATIVE_TITLE
         double elapsed=now_seconds()-start;
-        if(elapsed>0)fprintf(stderr,"UFG_PRESENT_WALL elapsed_s=%.6f submitted_per_s=%.3f (not measured scanout)\n",elapsed,display.submitted/elapsed);
+        if(elapsed<=0)goto done;
+        fprintf(stderr,"UFG_PRESENT_WALL elapsed_s=%.6f submitted_per_s=%.3f (not measured scanout)\n",elapsed,display.submitted/elapsed);
+        char summary[512];
+        snprintf(summary,sizeof(summary),"UFG_HUD_SUMMARY validated=%u mismatch_pixels=0 real=%u generated=%u total=%u elapsed_s=%.6f source_fps=%.3f generated_fps=%.3f submitted_fps=%.3f width=%u height=%u mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f scanout=N/A lsfg=OFF",
+                 pairs,pairs,pairs,display.submitted,elapsed,pairs/elapsed,pairs/elapsed,display.submitted/elapsed,W,H,display.refresh,
+                 sum/pairs,samples[(pairs*95+99)/100-1],maximum,hud_seconds*1000);
+        fprintf(stderr,"%s\n",summary);
+        /* Best effort only; this title-specific report is separate from the install folder. */
+        FILE *report=fopen("/data/ufg_PPSA99278_performance.log","w");
+        if(report){
+            int written=fprintf(report,"%s\n",summary);
+            int closed=fclose(report);
+            fprintf(stderr,"UFG_LOCAL_REPORT %s\n",written>0 && closed==0?"OK":"UNAVAILABLE");
+        }else fputs("UFG_LOCAL_REPORT UNAVAILABLE\n",stderr);
+        hud=(UfgHud){.real=pairs,.generated=pairs,.refresh=display.refresh,
+            .elapsed=elapsed,.latest=ms,.mean=sum/pairs,.p95=samples[(pairs*95+99)/100-1],
+            .maximum=maximum,.over16=over16,.over33=over33,.final=1};
+        /* Freeze benchmark counters before showing the results on all swapchain images. */
+        ufg_hud_draw(f[0].pixels,W,H,&hud);
+        for(uint32_t j=0;j<display.count+1;j++)
+            if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
+        VK_CHECK(vkQueueWaitIdle(queue));
+        fputs("UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG\n",stderr);
+        fputs("UFG_NATIVE_SEQUENCE_OK (present submitted, not measured scanout)\n",stderr);
+        fputs("UFG_RESULTS_READY manual_close_from_ps_menu\n",stderr);
+        fflush(stderr);
+        ufg_notify("PS5-UFG: risultati 1440p pronti");
+        fflush(stderr);
+        /* Keep the last image alive without further GPU submissions. User closes via shell. */
+        for(;;)sceKernelUsleep(250000);
 #endif
         fputs("UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG\n",stderr);
     }else fputs("UFG_MIDPOINT_OK known motion only; no presentation or LSFG\n",stderr);

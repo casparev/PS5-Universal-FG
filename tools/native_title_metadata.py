@@ -29,12 +29,12 @@ def metadata(title_id: str) -> dict:
         "conceptId": title_id[4:],
         "contentBadgeType": 1,
         "contentId": f"UP9000-{title_id}_00-UFGCOMPUTE000001",
-        "contentVersion": "01.000.009" if title_id == "PPSA99277" else "01.000.008",
+        "contentVersion": {"PPSA99277":"01.000.009","PPSA99278":"01.000.010"}.get(title_id,"01.000.008"),
         "downloadDataSize": 256,
         "gameIntent": {"permittedIntents": [{"intentType": "launchActivity"}]},
         "localizedParameters": {
             "defaultLanguage": "en-US",
-            "en-US": {"titleName": "PS5-UFG Sequence" if title_id == "PPSA99277" else "PS5-UFG Compute"},
+            "en-US": {"titleName": {"PPSA99277":"PS5-UFG Sequence","PPSA99278":"PS5-UFG Performance"}.get(title_id,"PS5-UFG Compute")},
         },
         "masterVersion": "01.00",
         "pubtools": {

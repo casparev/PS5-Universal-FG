@@ -24,6 +24,8 @@ class Session:
         self.result = None
         self.compute_ok = False
         self.sequence_ok = False
+        self.hud_validated = False
+        self.results_ready = False
         self.pairs_seen = 0
         self.metrics = None
         self.present = None
@@ -58,6 +60,10 @@ class Session:
         match = re.fullmatch(r"UFG_PRESENT_WALL elapsed_s=([0-9.]+) submitted_per_s=([0-9.]+) \(not measured scanout\)", message)
         if match:
             self.wall = tuple(map(float, match.groups()))
+        if message.startswith("UFG_HUD_SUMMARY validated=120 mismatch_pixels=0 real=120 generated=120 total=240 "):
+            self.hud_validated = True
+        if message == "UFG_RESULTS_READY manual_close_from_ps_menu":
+            self.results_ready = True
         if message.startswith("UFG_NATIVE_SEQUENCE_OK"):
             self.sequence_ok = True
         if message.startswith("UFG_NATIVE_COMPUTE_OK"):
@@ -74,6 +80,14 @@ class Session:
     def verdict(self):
         if self.failed or self.exit_status not in (None, 0) or self.result not in (None, 0):
             return "FAIL"
+        if self.version == "v0.10":
+            if (self.hud_validated and self.results_ready and self.sequence_ok
+                    and self.metrics and self.metrics[:2] == (120,120)
+                    and self.present and self.present[:3] == (120,120,240)
+                    and 59000 <= self.present[3] <= 61000
+                    and self.wall and self.wall[0] > 0 and self.wall[1] > 0):
+                return "RESULTS_READY_MANUAL_CLOSE"
+            return "INCOMPLETE"
         if self.version == "v0.9":
             if (self.started and self.pairs_seen == 120 and self.result == 0
                     and self.metrics and self.metrics[:2] == (120, 120)
@@ -123,7 +137,7 @@ def read_session(sock, log, timeout):
                 print(message, flush=True)
                 log.write(message + "\n")
                 log.flush()
-            if session.exit_status is not None:
+            if session.exit_status is not None or session.results_ready:
                 return session
     return session
 
@@ -145,7 +159,7 @@ def main():
                     print(message)
         print(f"verdict={session.verdict()}")
         print("Submission is not measured scanout, sustained 60 FPS or LSFG.")
-        return 0 if session.verdict() in ("COMPUTE_OK_EXIT_REQUESTED", "SEQUENCE_SUBMITTED_EXIT_REQUESTED") else 2
+        return 0 if session.verdict() in ("COMPUTE_OK_EXIT_REQUESTED", "SEQUENCE_SUBMITTED_EXIT_REQUESTED", "RESULTS_READY_MANUAL_CLOSE") else 2
     try:
         address = ipaddress.ip_address(args.host)
         if address.version != 4 or not address.is_private or address.is_loopback or address.is_unspecified:
@@ -168,7 +182,7 @@ def main():
                 print(summary)
                 print(f"Log salvato: {path}")
                 print("Non prova presentazione a 60 FPS, chiusura effettiva o LSFG.")
-                return 0 if verdict in ("COMPUTE_OK_EXIT_REQUESTED", "SEQUENCE_SUBMITTED_EXIT_REQUESTED") else 2
+                return 0 if verdict in ("COMPUTE_OK_EXIT_REQUESTED", "SEQUENCE_SUBMITTED_EXIT_REQUESTED", "RESULTS_READY_MANUAL_CLOSE") else 2
     except (OSError, ValueError) as exc:
         print(f"Log non disponibile: {exc}")
         print("Verifica che il servizio klog sia gia attivo; nessuna payload inviata.")

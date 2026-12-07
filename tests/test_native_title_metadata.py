@@ -17,6 +17,13 @@ class NativeTitleMetadataTests(unittest.TestCase):
         self.assertEqual(value["attribute3"], 0)
         self.assertNotIn("kernel", value)
 
+    def test_performance_title_is_independent(self):
+        value = MODULE.metadata("PPSA99278")
+        self.assertEqual(value["contentVersion"], "01.000.010")
+        self.assertEqual(value["localizedParameters"]["en-US"]["titleName"], "PS5-UFG Performance")
+        self.assertNotIn("kernel", value)
+        self.assertEqual(value["attribute3"], 0)
+
     def test_reject_known_upstream_titles(self):
         for title in MODULE.RESERVED:
             with self.subTest(title=title), self.assertRaises(ValueError):

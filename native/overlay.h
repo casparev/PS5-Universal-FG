@@ -53,6 +53,16 @@ static void ufg_text(uint32_t *pixels,unsigned w,unsigned h,unsigned x,unsigned 
     }
 }
 static double ufg_rate(unsigned n,double seconds){return seconds>0?n/seconds:0;}
+static double ufg_p95(const double *v,unsigned n){
+    if(!n||n>120)return 0;
+    double sorted[120];
+    for(unsigned i=0;i<n;i++){
+        unsigned j=i;
+        while(j && sorted[j-1]>v[i]){sorted[j]=sorted[j-1];j--;}
+        sorted[j]=v[i];
+    }
+    return sorted[(n*95+99)/100-1];
+}
 static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s){
     const uint32_t bg=0xff121c2c, white=0xffe6edf7, blue=0xff8abfff, green=0xff65dca9;
     char line[128];
@@ -67,7 +77,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     ufg_text(pixels,w,h,72,150,4,line,blue);
     snprintf(line,sizeof(line),"ORIGINAL %u   GENERATED %u   SUBMITTED %u",s->real,s->generated,s->real+s->generated);
     ufg_text(pixels,w,h,72,194,4,line,white);
-    snprintf(line,sizeof(line),"SOURCE %uX%u   FG %uX%u   OUTPUT %uX%u",w,h,w,h,w,h);
+    snprintf(line,sizeof(line),"SOURCE %uX%u   FG %uX%u   SWAP %uX%u",w,h,w,h,w,h);
     ufg_text(pixels,w,h,72,238,4,line,white);
     snprintf(line,sizeof(line),"MODE %.3f HZ   SCANOUT FPS N/A   HDMI N/A",s->refresh/1000.0);
     ufg_text(pixels,w,h,72,282,4,line,white);
@@ -77,6 +87,10 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     ufg_text(pixels,w,h,72,326,4,line,green);
     snprintf(line,sizeof(line),"OVER 16.67 MS %u   OVER 33.33 MS %u   PIXEL ERRORS 0",s->over16,s->over33);
     ufg_text(pixels,w,h,72,370,4,line,white);
-    ufg_text(pixels,w,h,72,414,4,s->final?"TEST COMPLETE - CLOSE APP FROM PS MENU":"VALIDATING OWN FRAMES - NOT GAME CAPTURE",white);
+    if(s->real && s->elapsed>0)
+        snprintf(line,sizeof(line),"AVG SUB INTERVAL %.3f MS   DISPLAYED FPS N/A",1000*s->elapsed/(s->real+s->generated));
+    else snprintf(line,sizeof(line),"AVG SUB INTERVAL N/A");
+    ufg_text(pixels,w,h,72,414,4,line,white);
+    ufg_text(pixels,w,h,72,454,4,s->final?"TEST COMPLETE - CLOSE APP FROM PS MENU":"VALIDATING OWN FRAMES - NOT GAME CAPTURE",white);
 }
 #endif

@@ -69,6 +69,19 @@ class NativeLogTests(unittest.TestCase):
         self.sequence(s, bad_first=True)
         self.assertEqual(s.verdict(), "FAIL")
 
+    def test_v010_results_without_exit_claim(self):
+        s = MODULE.Session()
+        self.feed(s, "UFG_NATIVE_BEGIN v0.10")
+        self.feed(s, "UFG_SEQUENCE_METRICS pairs=120 generated=120 mean_ms=0.24 p95_ms=0.25 max_ms=0.33 over_16_67=0 over_33_33=0")
+        self.feed(s, "UFG_PRESENT_SUBMITTED real=120 generated=120 total=240 refresh_millihz=59940")
+        self.feed(s, "UFG_PRESENT_WALL elapsed_s=4.0 submitted_per_s=60.000 (not measured scanout)")
+        self.feed(s, "UFG_NATIVE_SEQUENCE_OK")
+        self.feed(s, "UFG_HUD_SUMMARY validated=120 mismatch_pixels=0 real=120 generated=120 total=240 elapsed_s=4.0")
+        self.assertEqual(s.verdict(), "INCOMPLETE")
+        self.feed(s, "UFG_RESULTS_READY manual_close_from_ps_menu")
+        self.assertEqual(s.verdict(), "RESULTS_READY_MANUAL_CLOSE")
+        self.assertIsNone(s.exit_status)
+
 
 if __name__ == "__main__":
     unittest.main()
