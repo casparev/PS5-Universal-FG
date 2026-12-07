@@ -35,6 +35,11 @@ The existing private runtime DLL was verified before upload. The package and
 corresponding sources remain on the PC under `build/v015-local/package`.
 The app ZIP SHA-256 is `f6120b2e7ba5786b21742e7e9531611dd556b19ad00ebd531d7b4da1dacf8795`.
 
+The owner's LIVE photo shows 955 original and 955 generated submissions at
+59.92 total submissions/s and 1.057 ms mean GPU time. The dense multicolor
+pattern comes from the live input texture. The readable replacement scene
+and periodic output checks are tracked in [Test 019](PS5_LSFG_MOTION_019.md).
+
 ## Console check
 
 Scan in ShadowMountPlus and launch PS5-UFG LSFG Live. Confirm the startup result

@@ -21,6 +21,17 @@ outputs over two sessions with direction reversals. The mean RGB error for
 each output was 0.0644–0.1886. The better repeated-original baseline was
 0.3772–0.3809. Device timing and output quality remain to be checked on PS5.
 
+## Local release
+
+The WSL build of `9f6afb1` reused pinned RADV, passed native import and ZIP
+integrity checks, and produced the corresponding source archive.
+BFpilot verified 32 files and nine directory modes on the owner's PS5.
+The package remains on the PC under `build/v016-local/package`.
+The app ZIP SHA-256 is `08593cf377f90953148b51396c7621521f62a0bc631ec4f6d19df86d0bd9bd67`.
+The independent [diagnostics workflow](https://github.com/casparev/PS5-Universal-FG/actions/runs/47921969659)
+passed. The [native adapter workflow](https://github.com/casparev/PS5-Universal-FG/actions/runs/47921968815)
+tracks the independent object build.
+
 ## Console check
 
 Open PS5-UFG LSFG Motion in ShadowMountPlus. Press CROSS, run the scene through
