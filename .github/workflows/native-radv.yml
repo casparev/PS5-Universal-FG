@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/native-radv.yml'
       - 'tools/check_native_link.sh'
+      - 'tools/stage_native_title.sh'
+      - 'tools/native_title_metadata.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +53,10 @@ jobs:
         run: bash "$RUNNER_TEMP/PS5_Vulkan/tools/build-radv.sh" release
       - name: Link and verify native application ELF
         run: bash tools/check_native_link.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects
+      - name: Stage native title locally (no distribution)
+        run: |
+          bash -n tools/stage_native_title.sh
+          bash tools/stage_native_title.sh "$RUNNER_TEMP/PS5_Vulkan" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects PPSA99276 build/native-staging
       - name: Collect diagnostic evidence only
         if: always()
         run: |
@@ -58,7 +64,11 @@ jobs:
           for f in "$RUNNER_TEMP"/PS5_Vulkan/.deps/work/*.log "$RUNNER_TEMP"/PS5_Vulkan/.deps/native/radv-release/PROVENANCE.txt build/native-objects/link-*.txt; do
             if [[ -f "$f" ]]; then cp "$f" build/native-evidence/; fi
           done
-          echo "No executable distributed; native link is not a hardware test." > build/native-evidence/README.txt
+          staged=build/native-staging/PPSA99276
+          for f in "$staged/SHA256SUMS" "$staged/BUILD_PROVENANCE.txt" "$staged/sce_sys/param.json"; do
+            if [[ -f "$f" ]]; then cp "$f" build/native-evidence/; fi
+          done
+          echo "No executable distributed; local staging is not a hardware test." > build/native-evidence/README.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
