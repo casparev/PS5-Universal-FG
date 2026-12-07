@@ -1,0 +1,55 @@
+name: Native PS5 adapter checks
+on:
+  push:
+    paths:
+      - 'native/**'
+      - 'tools/build_native_objects.sh'
+      - '.github/workflows/native-adapter.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 glslang-tools libvulkan-dev mesa-vulkan-drivers unzip rsync
+      - name: Fetch pinned native template and SDK source
+        run: |
+          set -euxo pipefail
+          fetch_pin() {
+            git init "$1"
+            git -C "$1" remote add origin "https://github.com/$2.git"
+            git -C "$1" fetch --depth 1 origin "$3"
+            git -C "$1" checkout --detach FETCH_HEAD
+            test "$(git -C "$1" rev-parse HEAD)" = "$3"
+          }
+          fetch_pin "$RUNNER_TEMP/PS5_VulkanTemplate" mihawk-99/PS5_VulkanTemplate 91179df760df1e6c6f2d4d172bc435319d79ff3c
+          fetch_pin "$RUNNER_TEMP/PS5_PayloadSDK" mihawk-99/PS5_PayloadSDK 611893fc25ef3e138f5bc2c90d829d8b58174cd2
+      - name: Test volk dispatch on host Vulkan
+        run: |
+          set -euxo pipefail
+          t="$RUNNER_TEMP/PS5_VulkanTemplate"
+          mkdir -p build
+          clang-18 -std=c11 -O2 -DUFG_USE_VOLK -I"$t/external" -I"$t/ps5/third_party/volk" -Inative native/vulkan_midpoint.c native/probe.c "$t/ps5/third_party/volk/volk.c" -ldl -o build/ufg_midpoint_volk
+          glslangValidator -V native/shaders/midpoint.comp -o build/midpoint.spv
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd"
+          VK_ICD_FILENAMES="$icd" timeout 60s build/ufg_midpoint_volk build/midpoint.spv
+      - name: Install pinned native title SDK
+        run: |
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          bash "$RUNNER_TEMP/PS5_VulkanTemplate/ps5/tools/setup-sdk.sh"
+      - name: Cross compile native adapter objects (not an application)
+        run: |
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          bash tools/build_native_objects.sh "$RUNNER_TEMP/PS5_VulkanTemplate" "$RUNNER_TEMP/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk" build/native-objects
+      - name: Record object and shader hashes
+        run: (cd build/native-objects && sha256sum *.o midpoint.spv PROVENANCE.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-adapter-objects-NOT-INSTALLABLE
+          path: build/native-objects/
+          if-no-files-found: error
