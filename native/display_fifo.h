@@ -12,7 +12,7 @@ typedef struct {
     VkCommandBuffer cmd;
     VkFence fence;
     uint32_t count, refresh;
-    unsigned submitted;
+    uint64_t submitted;
 } UfgDisplay;
 
 static int display_surface(UfgDisplay *d,VkInstance instance,VkPhysicalDevice gpu,uint32_t width,uint32_t height){

@@ -17,7 +17,7 @@ static void hold_for_manual_close(void){
 
 int main(void) {
     platform_init("PS5-UFG");
-    fputs("UFG_NATIVE_BEGIN v0.10\n", stderr);
+    fputs("UFG_NATIVE_BEGIN v0.11\n", stderr);
     volkInitializeCustom(vk_icdGetInstanceProcAddr);
     if (!vkCreateInstance) {
         fputs("UFG_NATIVE_FAIL missing_instance_dispatch\n", stderr);

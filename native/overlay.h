@@ -2,14 +2,16 @@
 #ifndef UFG_OVERLAY_H
 #define UFG_OVERLAY_H
 #include <stdint.h>
+#include <inttypes.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
 typedef struct {
-    unsigned real, generated, refresh;
+    uint64_t real, generated;
+    unsigned refresh;
     double elapsed, latest, mean, p95, maximum;
-    unsigned over16, over33;
+    uint64_t over16, over33;
     int final;
 } UfgHud;
 
@@ -52,7 +54,7 @@ static void ufg_text(uint32_t *pixels,unsigned w,unsigned h,unsigned x,unsigned 
         x+=6*scale;
     }
 }
-static double ufg_rate(unsigned n,double seconds){return seconds>0?n/seconds:0;}
+static double ufg_rate(uint64_t n,double seconds){return seconds>0?n/seconds:0;}
 static double ufg_p95(const double *v,unsigned n){
     if(!n||n>120)return 0;
     double sorted[120];
@@ -67,30 +69,30 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     const uint32_t bg=0xff121c2c, white=0xffe6edf7, blue=0xff8abfff, green=0xff65dca9;
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
-    ufg_rect(pixels,w,h,48,48,1900,440,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final?"PS5-UFG 0.10 - RESULTS":"PS5-UFG 0.10 - LIVE",white);
+    ufg_rect(pixels,w,h,48,48,2200,440,bg);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.11 - READY":s->final==1?"PS5-UFG 0.11 - RESULTS":"PS5-UFG 0.11 - LIVE",white);
     ufg_text(pixels,w,h,72,106,4,"SYNTHETIC FG X2 / LSFG OFF",green);
     if(s->elapsed>0)
         snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",
                  ufg_rate(s->real,s->elapsed),ufg_rate(s->generated,s->elapsed),ufg_rate(s->real+s->generated,s->elapsed));
     else snprintf(line,sizeof(line),"ORIGINAL SUB/S N/A   FG SUB/S N/A   TOTAL N/A");
     ufg_text(pixels,w,h,72,150,4,line,blue);
-    snprintf(line,sizeof(line),"ORIGINAL %u   GENERATED %u   SUBMITTED %u",s->real,s->generated,s->real+s->generated);
+    snprintf(line,sizeof(line),"ORIGINAL %" PRIu64 "   GENERATED %" PRIu64 "   SUBMITTED %" PRIu64,s->real,s->generated,s->real+s->generated);
     ufg_text(pixels,w,h,72,194,4,line,white);
     snprintf(line,sizeof(line),"SOURCE %uX%u   FG %uX%u   SWAP %uX%u",w,h,w,h,w,h);
     ufg_text(pixels,w,h,72,238,4,line,white);
     snprintf(line,sizeof(line),"MODE %.3f HZ   SCANOUT FPS N/A   HDMI N/A",s->refresh/1000.0);
     ufg_text(pixels,w,h,72,282,4,line,white);
     if(s->real)
-        snprintf(line,sizeof(line),"GPU MS LAST %.3f   MEAN %.3f   P95 %.3f   MAX %.3f",s->latest,s->mean,s->p95,s->maximum);
+        snprintf(line,sizeof(line),"GPU MS LAST %.3f   MEAN %.3f   P95-120 %.3f   MAX %.3f",s->latest,s->mean,s->p95,s->maximum);
     else snprintf(line,sizeof(line),"GPU MS N/A");
     ufg_text(pixels,w,h,72,326,4,line,green);
-    snprintf(line,sizeof(line),"OVER 16.67 MS %u   OVER 33.33 MS %u   PIXEL ERRORS 0",s->over16,s->over33);
+    snprintf(line,sizeof(line),"OVER 16.67 MS %" PRIu64 "   OVER 33.33 MS %" PRIu64 "   ERRORS 0",s->over16,s->over33);
     ufg_text(pixels,w,h,72,370,4,line,white);
     if(s->real && s->elapsed>0)
         snprintf(line,sizeof(line),"AVG SUB INTERVAL %.3f MS   DISPLAYED FPS N/A",1000*s->elapsed/(s->real+s->generated));
     else snprintf(line,sizeof(line),"AVG SUB INTERVAL N/A");
     ufg_text(pixels,w,h,72,414,4,line,white);
-    ufg_text(pixels,w,h,72,454,4,s->final?"TEST COMPLETE - CLOSE APP FROM PS MENU":"VALIDATING OWN FRAMES - NOT GAME CAPTURE",white);
+    ufg_text(pixels,w,h,72,454,4,s->final?"CROSS START - NEW TEST / PS MENU CLOSE":"CIRCLE STOP - NO TIME LIMIT",white);
 }
 #endif

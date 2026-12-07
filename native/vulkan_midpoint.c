@@ -13,7 +13,7 @@
 #include "display_fifo.h"
 #ifdef UFG_NATIVE_TITLE
 #include "platform.h"
-#include "overlay.h"
+#include "continuous.h"
 #include "notify.h"
 extern int sceKernelUsleep(uint32_t microseconds);
 #endif
@@ -27,8 +27,14 @@ static uint32_t scene(unsigned x,unsigned y,unsigned shift){
 int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int present){
     UfgDisplay display={0};
 #ifdef UFG_NATIVE_TITLE
-    double start=0, last_hud=-1, hud_seconds=0;
+    double start=0, last_hud=-1;
     UfgHud hud={0};
+    UfgContinuous stats={0};
+    UfgMotion motion={0,1};
+    struct pad pad={0};
+    int running=0, screen_dirty=1, pad_armed=0;
+    uint32_t previous=0;
+    uint64_t session=0;
 #endif
     if(pairs==0 || pairs>120)return 2;
     double samples[120]={0}, sum=0, maximum=0;
@@ -37,7 +43,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     VkDevice dev=0; VkQueue queue=0; VkQueueFamilyProperties *families=NULL;
     VkDescriptorSetLayout layout=0; VkDescriptorPool dp=0; VkDescriptorSet set=0;
     VkPipelineLayout pl=0; VkShaderModule shader=0; VkPipeline pipeline=0;
-    VkCommandPool cp=0; VkCommandBuffer cmd=0; VkFence fence=0; VkQueryPool qp=0;
+    VkCommandPool cp=0; VkCommandBuffer cmds[2]={0}; VkFence fence=0; VkQueryPool qp=0;
     Frame f[N]={0}; FILE *file=NULL; uint32_t *code=NULL;
     uint32_t count=0,family=0,bits=0; uint64_t total=0,ticks[2]={0};
     VkPhysicalDeviceProperties props; VkPhysicalDeviceMemoryProperties mem;
@@ -125,11 +131,14 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     VK_CHECK(vkCreateComputePipelines(dev,0,1,&ci,NULL,&pipeline));
     VkCommandPoolCreateInfo cpi={.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,.queueFamilyIndex=family};
     VK_CHECK(vkCreateCommandPool(dev,&cpi,NULL,&cp));
-    VkCommandBufferAllocateInfo ca={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,.commandPool=cp,.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY,.commandBufferCount=1};
-    VK_CHECK(vkAllocateCommandBuffers(dev,&ca,&cmd));
+    VkCommandBufferAllocateInfo ca={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,.commandPool=cp,.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY,.commandBufferCount=2};
+    VK_CHECK(vkAllocateCommandBuffers(dev,&ca,cmds));
     VkFenceCreateInfo fi={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};VK_CHECK(vkCreateFence(dev,&fi,NULL,&fence));
     VkQueryPoolCreateInfo qpi={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,.queryType=VK_QUERY_TYPE_TIMESTAMP,.queryCount=2};VK_CHECK(vkCreateQueryPool(dev,&qpi,NULL,&qp));
     VkCommandBufferBeginInfo cb={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=0};
+    for(unsigned direction=0;direction<2;direction++){
+    VkCommandBuffer cmd=cmds[direction];
+    params[2]=direction?-DX/2:DX/2;
     VK_CHECK(vkBeginCommandBuffer(cmd,&cb));
     vkCmdResetQueryPool(cmd,qp,0,2);
     vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);
@@ -141,17 +150,88 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     VkMemoryBarrier mb={.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT,.dstAccessMask=VK_ACCESS_HOST_READ_BIT};
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&mb,0,NULL,0,NULL);
     VK_CHECK(vkEndCommandBuffer(cmd));
-    VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd};
-    #ifdef UFG_NATIVE_TITLE
-    start=now_seconds();
-    #endif
-    for(unsigned p=0;p<pairs;p++){
-        /* Consecutive real frames move right by 8 pixels, remaining inside the image. */
-        const unsigned shift=p*DX;
+    }
+#ifdef UFG_NATIVE_TITLE
+    if(present){
+        if(!pad_open())fputs("UFG_PAD_WAITING player0\n",stderr);
+        fputs("UFG_CONTINUOUS_READY cross_start circle_stop\n",stderr);
+        fflush(stderr);
+    }
+#endif
+    for(unsigned p=0;;){
+        unsigned shift=0,next=0,mid=0,dir=0;
+#ifdef UFG_NATIVE_TITLE
+        if(present){
+            pad_poll(&pad);
+            const struct pad_reading *readings=NULL;
+            int n=pad_readings(&readings);
+            uint32_t pressed=0;
+            for(int j=0;j<n;j++){
+                if(!readings[j].connected || (readings[j].buttons&PAD_INTERCEPTED)){
+                    pad_armed=0;previous=0;continue;
+                }
+                uint32_t current=readings[j].buttons;
+                if(!pad_armed){
+                    if(!(current&(PAD_CROSS|PAD_CIRCLE)))pad_armed=1;
+                }else pressed|=current&~previous;
+                previous=current;
+            }
+            if(!(pad_players()&1u)){pad_armed=0;previous=0;pressed=0;}
+            if(running && (pressed&PAD_CIRCLE)){
+                running=0;screen_dirty=1;
+                hud=ufg_snapshot(&stats,display.refresh,1);
+                char summary[768];
+                snprintf(summary,sizeof(summary),"UFG_CONTINUOUS_STOP session=%" PRIu64 " validated=%" PRIu64 " mismatch_pixels=0 real=%" PRIu64 " generated=%" PRIu64 " total=%" PRIu64 " elapsed_s=%.6f original_sub_s=%.3f generated_sub_s=%.3f total_sub_s=%.3f mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_last120_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f scanout=N/A lsfg=OFF",
+                    session,stats.pairs,stats.pairs,stats.pairs,stats.pairs*2,stats.elapsed,
+                    ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
+                    display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000);
+                fprintf(stderr,"%s\n",summary);
+                FILE *report=fopen("/data/ufg_PPSA99279_performance.log","w");
+                if(report){
+                    int written=fprintf(report,"%s\n",summary);
+                    int closed=fclose(report);
+                    fprintf(stderr,"UFG_LOCAL_REPORT %s\n",written>0 && closed==0?"OK":"UNAVAILABLE");
+                }else fputs("UFG_LOCAL_REPORT UNAVAILABLE\n",stderr);
+                fflush(stderr);
+            }else if(!running && (pressed&PAD_CROSS)){
+                memset(&stats,0,sizeof(stats));
+                motion=(UfgMotion){0,1};
+                display.submitted=0;
+                running=1;session++;last_hud=-1;
+                hud=ufg_snapshot(&stats,display.refresh,0);
+                fprintf(stderr,"UFG_CONTINUOUS_START session=%" PRIu64 "\n",session);
+                fflush(stderr);
+                start=now_seconds();
+            }
+            if(!running){
+                if(screen_dirty){
+                    if(!stats.pairs){
+                        for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
+                            f[0].pixels[(size_t)y*W+x]=scene(x,y,0);
+                        hud=ufg_snapshot(&stats,display.refresh,2);
+                    }
+                    ufg_hud_draw(f[0].pixels,W,H,&hud);
+                    for(uint32_t j=0;j<display.count+1;j++)
+                        if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
+                    VK_CHECK(vkQueueWaitIdle(queue));
+                    screen_dirty=0;
+                }
+                sceKernelUsleep(16000);
+                continue;
+            }
+            shift=motion.shift;next=ufg_next_shift(&motion);
+            mid=(shift+next)/2;dir=motion.direction<0;
+        }else
+#endif
+        {
+            if(p>=pairs)break;
+            shift=p*DX;next=shift+DX;mid=shift+DX/2;
+        }
+        VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmds[dir]};
         for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++){
             size_t k=(size_t)y*W+x;
             f[0].pixels[k]=scene(x,y,shift);
-            f[1].pixels[k]=scene(x,y,shift+DX);
+            f[1].pixels[k]=scene(x,y,next);
             f[2].pixels[k]=0;
         }
         VK_CHECK(vkResetFences(dev,1,&fence));
@@ -161,9 +241,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         if(!ufg_timestamp_ms(ticks[0],ticks[1],bits,props.limits.timestampPeriod,&ms))goto done;
         size_t errors=0;
         for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
-            if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,shift+DX/2))errors++;
+            if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,mid))errors++;
 #ifdef UFG_NATIVE_TITLE
-        if(!present || errors || p==0 || (p+1)%30==0)
+        if(!present || errors || stats.pairs==0 || (stats.pairs+1)%300==0)
 #endif
         fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
         if(errors)goto done;
@@ -171,23 +251,29 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         if(present){
             double t=now_seconds();
             if(last_hud<0 || t-last_hud>=0.5){
-                hud=(UfgHud){.real=p,.generated=p,.refresh=display.refresh,
-                    .elapsed=p?t-start:0,.latest=p?samples[p-1]:0,
-                    .mean=p?sum/p:0,.p95=ufg_p95(samples,p),.maximum=maximum,
-                    .over16=over16,.over33=over33};
+                hud=ufg_snapshot(&stats,display.refresh,0);
                 last_hud=t;
             }
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
             ufg_hud_draw(f[2].pixels,W,H,&hud);
-            hud_seconds+=now_seconds()-before;
+            stats.overlay_seconds+=now_seconds()-before;
         }
 #endif
         if(present && (!display_frame(&display,dev,queue,f[0].buffer,W,H) ||
                         !display_frame(&display,dev,queue,f[2].buffer,W,H)))goto done;
+#ifdef UFG_NATIVE_TITLE
+        if(present){
+            ufg_record(&stats,ms,now_seconds()-start);
+            if(display.submitted!=stats.pairs*2)goto done;
+            ufg_advance(&motion);
+            continue;
+        }
+#endif
         samples[p]=ms;sum+=ms;if(ms>maximum)maximum=ms;
         if(ms>1000.0/60.0)over16++;
         if(ms>1000.0/30.0)over33++;
+        p++;
     }
     for(unsigned i=1;i<pairs;i++){
         double v=samples[i];unsigned j=i;
@@ -199,40 +285,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     if(present){
         VK_CHECK(vkQueueWaitIdle(queue));
         if(display.submitted!=pairs*2)goto done;
-        fprintf(stderr,"UFG_PRESENT_SUBMITTED real=%u generated=%u total=%u refresh_millihz=%u\n",pairs,pairs,display.submitted,display.refresh);
-#ifdef UFG_NATIVE_TITLE
-        double elapsed=now_seconds()-start;
-        if(elapsed<=0)goto done;
-        fprintf(stderr,"UFG_PRESENT_WALL elapsed_s=%.6f submitted_per_s=%.3f (not measured scanout)\n",elapsed,display.submitted/elapsed);
-        char summary[512];
-        snprintf(summary,sizeof(summary),"UFG_HUD_SUMMARY validated=%u mismatch_pixels=0 real=%u generated=%u total=%u elapsed_s=%.6f source_fps=%.3f generated_fps=%.3f submitted_fps=%.3f width=%u height=%u mode_millihz=%u gpu_mean_ms=%.6f gpu_p95_ms=%.6f gpu_max_ms=%.6f overlay_cpu_ms=%.3f scanout=N/A lsfg=OFF",
-                 pairs,pairs,pairs,display.submitted,elapsed,pairs/elapsed,pairs/elapsed,display.submitted/elapsed,W,H,display.refresh,
-                 sum/pairs,samples[(pairs*95+99)/100-1],maximum,hud_seconds*1000);
-        fprintf(stderr,"%s\n",summary);
-        /* Best effort only; this title-specific report is separate from the install folder. */
-        FILE *report=fopen("/data/ufg_PPSA99278_performance.log","w");
-        if(report){
-            int written=fprintf(report,"%s\n",summary);
-            int closed=fclose(report);
-            fprintf(stderr,"UFG_LOCAL_REPORT %s\n",written>0 && closed==0?"OK":"UNAVAILABLE");
-        }else fputs("UFG_LOCAL_REPORT UNAVAILABLE\n",stderr);
-        hud=(UfgHud){.real=pairs,.generated=pairs,.refresh=display.refresh,
-            .elapsed=elapsed,.latest=ms,.mean=sum/pairs,.p95=samples[(pairs*95+99)/100-1],
-            .maximum=maximum,.over16=over16,.over33=over33,.final=1};
-        /* Freeze benchmark counters before showing the results on all swapchain images. */
-        ufg_hud_draw(f[0].pixels,W,H,&hud);
-        for(uint32_t j=0;j<display.count+1;j++)
-            if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
-        VK_CHECK(vkQueueWaitIdle(queue));
-        fputs("UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG\n",stderr);
-        fputs("UFG_NATIVE_SEQUENCE_OK (present submitted, not measured scanout)\n",stderr);
-        fputs("UFG_RESULTS_READY manual_close_from_ps_menu\n",stderr);
-        fflush(stderr);
-        ufg_notify("PS5-UFG: risultati 1440p pronti");
-        fflush(stderr);
-        /* Keep the last image alive without further GPU submissions. User closes via shell. */
-        for(;;)sceKernelUsleep(250000);
-#endif
+        fprintf(stderr,"UFG_PRESENT_SUBMITTED real=%u generated=%u total=%" PRIu64 " refresh_millihz=%u\n",pairs,pairs,display.submitted,display.refresh);
         fputs("UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG\n",stderr);
     }else fputs("UFG_MIDPOINT_OK known motion only; no presentation or LSFG\n",stderr);
     rc=0;
