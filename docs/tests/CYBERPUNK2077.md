@@ -1,6 +1,6 @@
-# Cyberpunk 2077 — first LSFG target
+# Cyberpunk 2077 — secondary LSFG candidate
 
-Status: planned; no PS5 hardware tests performed. Target: PS5 Slim, firmware 13.60, Relapse (owner-reported).
+God of War Ragnarök now has first priority. Status: planned; no PS5 hardware tests performed. Target: PS5 Slim, firmware 13.60, Relapse (owner-reported).
 
 ## Baseline
 - Native PS5 edition; installed title ID PPSA04029 confirmed by owner. Installed application version v02.120 reported by owner; executable/build fingerprint and hardware compatibility remain unverified.
