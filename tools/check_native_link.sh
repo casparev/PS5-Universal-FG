@@ -33,7 +33,7 @@ done
 source "$vulkan/tools/radv-link.sh"
 radv_link_recipe "$vulkan" "$sdk" "$archive"
 objects=()
-for name in title_main midpoint probe volk platform; do
+for name in title_main midpoint validation probe volk platform; do
     [[ -s "$out/$name.o" ]]
     objects+=("$out/$name.o")
 done

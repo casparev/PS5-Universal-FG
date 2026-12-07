@@ -1,7 +1,14 @@
-/* Host-only executable validation. No proprietary shaders, no game access.
- * Next step: adapt this module to the native title's Volk/device lifecycle.
- */
+/* Diagnostic compute fixtures shared by the host and the native title. */
+#ifdef UFG_USE_VOLK
+#include <volk.h>
+#else
 #include <vulkan/vulkan.h>
+#endif
+#include "lsfg_shader_validation.h"
+#ifdef UFG_NATIVE_TITLE
+#include "notify.h"
+extern int sceKernelUsleep(uint32_t microseconds);
+#endif
 #include <stdint.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -15,7 +22,7 @@ static uint32_t memtype(const VkPhysicalDeviceMemoryProperties *m,uint32_t bits,
         if((bits&(UINT32_C(1)<<i))&&(m->memoryTypes[i].propertyFlags&flags)==flags)return i;
     return UINT32_MAX;
 }
-static int run_case(VkPhysicalDevice physical,VkDevice dev,VkQueue queue,uint32_t family,
+static UfgShaderResult run_case(VkPhysicalDevice physical,VkDevice dev,VkQueue queue,uint32_t family,
                     VkFormat format,const char *label,const char *path){
     VkResult r=VK_SUCCESS;
     VkImage image=0;VkImageView view=0;VkDeviceMemory imem=0,bmem=0;
@@ -28,11 +35,11 @@ static int run_case(VkPhysicalDevice physical,VkDevice dev,VkQueue queue,uint32_
     VkFormatFeatureFlags needed=VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT|VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT|
         VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
     if((props.optimalTilingFeatures&needed)!=needed){
-        fprintf(stderr,"UFG_SHADER_CASE %s status=UNSUPPORTED format_features\n",label);return 1;
+        fprintf(stderr,"UFG_SHADER_CASE %s status=UNSUPPORTED format_features\n",label);return UFG_SHADER_SKIPPED;
     }
     const VkDeviceSize bytes=sizeof(float)*UFG_SHADER_VALUES;
     uint64_t allocated=0;
-    FILE *file=NULL;uint32_t *code=NULL;float *mapped=NULL;int rc=1;
+    FILE *file=NULL;uint32_t *code=NULL;float *mapped=NULL;UfgShaderResult rc=UFG_SHADER_SETUP_FAILED;
     VkImageCreateInfo ci={.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,.imageType=VK_IMAGE_TYPE_2D,
         .format=format,.extent={UFG_SHADER_W,UFG_SHADER_H,1},.mipLevels=1,.arrayLayers=1,
         .samples=VK_SAMPLE_COUNT_1_BIT,.tiling=VK_IMAGE_TILING_OPTIMAL,
@@ -122,13 +129,19 @@ static int run_case(VkPhysicalDevice physical,VkDevice dev,VkQueue queue,uint32_
     CHECK(vkQueueSubmit(queue,1,&submit,fence));
     r=vkWaitForFences(dev,1,&fence,VK_TRUE,UINT64_C(5000000000));
     if(r!=VK_SUCCESS){
-        /* Host-only process: do not destroy pending GPU objects on timeout. */
-        fprintf(stderr,"UFG_SHADER_WAIT_FAIL %s vk=%d\n",label,r);fflush(stderr);_Exit(2);
+        /* Do not destroy pending GPU objects on timeout. */
+        fprintf(stderr,"UFG_SHADER_WAIT_FAIL %s vk=%d\n",label,r);fflush(stderr);
+#ifdef UFG_NATIVE_TITLE
+        ufg_notify("PS5-UFG: attesa GPU fallita. Chiudere dal menu PS.");
+        for (;;) sceKernelUsleep(250000);
+#else
+        _Exit(2);
+#endif
     }
     size_t errors=ufg_shader_errors(mapped);
     fprintf(stderr,"UFG_SHADER_CASE %s status=%s errors=%zu linear=%.6f black=%.6f white=%.6f arithmetic=%.6f allocated=%" PRIu64 "\n",
         label,errors?"FAIL":"OK",errors,mapped[256],mapped[257],mapped[258],mapped[259],allocated);
-    rc=errors?1:0;
+    rc=errors?UFG_SHADER_ORACLE_FAILED:UFG_SHADER_PASSED;
 done:
     if(file)fclose(file);free(code);
     if(mapped)vkUnmapMemory(dev,bmem);
@@ -147,6 +160,21 @@ done:
     if(bmem)vkFreeMemory(dev,bmem,NULL);
     return rc;
 }
+void ufg_validate_shaders(VkPhysicalDevice physical,VkDevice dev,VkQueue queue,
+                          uint32_t family,VkBool32 extended,VkBool32 half,
+                          const char *const paths[5],UfgShaderReport *report){
+    const VkFormat formats[5]={VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_R8_UNORM,VK_FORMAT_R16G16B16A16_SFLOAT,VK_FORMAT_R32_SFLOAT,VK_FORMAT_R8G8B8A8_UNORM};
+    const char *names[5]={"RGBA8","R8","RGBA16F","R32F","FP16"};
+    for(unsigned i=0;i<5;i++){
+        /* R8 requires StorageImageExtendedFormats. FP16 uses an RGBA8 image. */
+        if ((i==1 && !extended) || (i==4 && !half)) {
+            report->cases[i]=UFG_SHADER_SKIPPED;
+            continue;
+        }
+        report->cases[i]=run_case(physical,dev,queue,family,formats[i],names[i],paths[i]);
+    }
+}
+#ifndef UFG_NO_MAIN
 int main(int argc,char **argv){
     if(argc!=6){fprintf(stderr,"usage: %s rgba8.spv r8.spv rgba16f.spv r32f.spv fp16.spv\n",argv[0]);return 2;}
     VkInstance instance=0;VkDevice dev=0;VkPhysicalDevice physical=0,*devices=NULL;
@@ -180,16 +208,17 @@ int main(int argc,char **argv){
     VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
     VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=&half,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi,.pEnabledFeatures=&enabled};
     CHECK(vkCreateDevice(physical,&di,NULL,&dev));vkGetDeviceQueue(dev,family,0,&queue);
-    const VkFormat formats[5]={VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_R8_UNORM,VK_FORMAT_R16G16B16A16_SFLOAT,VK_FORMAT_R32_SFLOAT,VK_FORMAT_R8G8B8A8_UNORM};
-    const char *names[5]={"RGBA8","R8","RGBA16F","R32F","FP16"};
-    unsigned failed=0,passed=0;
-    for(unsigned i=0;i<5;i++){
-        if(i==4&&!half.shaderFloat16){fputs("UFG_SHADER_CASE FP16 status=UNSUPPORTED\n",stderr);failed++;continue;}
-        if(run_case(physical,dev,queue,family,formats[i],names[i],argv[i+1]))failed++;else passed++;
-    }
+    const char *paths[5]={argv[1],argv[2],argv[3],argv[4],argv[5]};
+    UfgShaderReport report={0};
+    ufg_validate_shaders(physical,dev,queue,family,enabled.shaderStorageImageExtendedFormats,
+                         half.shaderFloat16,paths,&report);
+    unsigned passed=0;
+    for(unsigned i=0;i<5;i++)passed+=report.cases[i]==UFG_SHADER_PASSED;
+    unsigned failed=5-passed;
     fprintf(stderr,"UFG_SHADER_GATE passed=%u failed_or_unsupported=%u lsfg=OFF\n",passed,failed);
     rc=failed?1:0;
 done:
     free(families);free(devices);if(dev)vkDestroyDevice(dev,NULL);if(instance)vkDestroyInstance(instance,NULL);
     return rc;
 }
+#endif

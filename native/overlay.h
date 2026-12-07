@@ -70,7 +70,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,48,48,2200,440,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.12 - READY":s->final==1?"PS5-UFG 0.12 - RESULTS":"PS5-UFG 0.12 - LIVE",white);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.13 - READY":s->final==1?"PS5-UFG 0.13 - RESULTS":"PS5-UFG 0.13 - LIVE",white);
     ufg_text(pixels,w,h,72,106,4,"SYNTHETIC FG X2 / LSFG OFF",green);
     if(s->elapsed>0)
         snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",

@@ -42,6 +42,9 @@ tool="$vulkan/build/runtime-shim/ps5-native-tool"
 "$tool" self --sign --in "$stage/eboot.elf" --out "$app/eboot.bin" --magic 0x1D3D154F
 cp "$vulkan/runtime/libc.prx" "$app/sce_module/libc.prx"
 cp "$objects/midpoint.spv" "$app/shaders/glsl/ufg/midpoint.spv"
+for format in rgba8 r8 rgba16f r32f fp16; do
+    cp "$objects/validation_$format.spv" "$app/shaders/glsl/ufg/"
+done
 "$tool" self --inspect --file "$app/eboot.bin"
 "$tool" self --inspect --file "$app/sce_module/libc.prx"
 {
@@ -53,7 +56,7 @@ cp "$objects/midpoint.spv" "$app/shaders/glsl/ufg/midpoint.spv"
     cat "$vulkan/.deps/native/radv-release/PROVENANCE.txt"
     echo "Local staging only. No hardware verification or source/licence distribution audit."
 } > "$app/BUILD_PROVENANCE.txt"
-(cd "$app" && sha256sum eboot.bin sce_sys/param.json sce_sys/icon0.png sce_module/libc.prx shaders/glsl/ufg/midpoint.spv BUILD_PROVENANCE.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+(cd "$app" && sha256sum eboot.bin sce_sys/param.json sce_sys/icon0.png sce_module/libc.prx shaders/glsl/ufg/*.spv BUILD_PROVENANCE.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
 [[ ! -e "$parent/$title" ]]
 mv -T -- "$app" "$parent/$title"
 echo "UFG_NATIVE_STAGED_LOCAL_ONLY $parent/$title"

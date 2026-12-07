@@ -15,6 +15,7 @@
 #ifdef UFG_NATIVE_TITLE
 #include "platform.h"
 #include "continuous.h"
+#include "lsfg_shader_validation.h"
 #include "lsfg_preflight_hud.h"
 #include "notify.h"
 extern int sceKernelUsleep(uint32_t microseconds);
@@ -30,6 +31,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     UfgDisplay display={0};
     UfgPreflight preflight={0};
 #ifdef UFG_NATIVE_TITLE
+    UfgShaderReport shaders={0};
     double start=0, last_hud=-1;
     UfgHud hud={0};
     UfgContinuous stats={0};
@@ -53,6 +55,11 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     const VkDeviceSize bytes=(VkDeviceSize)W*H*4;
     int rc=2; double ms=0;
     VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="UFG midpoint",.apiVersion=VK_API_VERSION_1_0};
+#ifdef UFG_NATIVE_TITLE
+    uint32_t loader_version=VK_API_VERSION_1_0;
+    if(vkEnumerateInstanceVersion && vkEnumerateInstanceVersion(&loader_version)==VK_SUCCESS &&
+       loader_version>=VK_API_VERSION_1_2)app.apiVersion=VK_API_VERSION_1_2;
+#endif
     const char *instance_exts[3];uint32_t ext_count=0;
     if(present){instance_exts[ext_count++]=VK_KHR_SURFACE_EXTENSION_NAME;instance_exts[ext_count++]=VK_KHR_DISPLAY_EXTENSION_NAME;}
     int properties2=ufg_pf_instance_ext(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
@@ -92,12 +99,36 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     const char *device_ext=VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi,
         .enabledExtensionCount=present?1:0,.ppEnabledExtensionNames=present?&device_ext:NULL};
+#ifdef UFG_NATIVE_TITLE
+    VkPhysicalDeviceShaderFloat16Int8Features half={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
+    VkPhysicalDeviceFeatures enabled={0};
+    int shader_api=app.apiVersion>=VK_API_VERSION_1_2 && props.apiVersion>=VK_API_VERSION_1_2 && vkGetPhysicalDeviceFeatures2;
+    if(shader_api){
+        VkPhysicalDeviceFeatures2 available={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&half};
+        vkGetPhysicalDeviceFeatures2(physical,&available);
+        enabled.shaderStorageImageExtendedFormats=available.features.shaderStorageImageExtendedFormats;
+        half.shaderInt8=VK_FALSE;
+        di.pNext=&half;
+        di.pEnabledFeatures=&enabled;
+    }
+#endif
     VK_CHECK(vkCreateDevice(physical,&di,NULL,&dev));
 #ifdef UFG_USE_VOLK
     volkLoadDevice(dev);
 #endif
     vkGetDeviceQueue(dev,family,0,&queue);
     preflight=ufg_pf_run(instance,physical,dev,&mem,properties2,W,H);
+#ifdef UFG_NATIVE_TITLE
+    if(shader_api){
+        const char *paths[5]={
+            "/app0/shaders/glsl/ufg/validation_rgba8.spv", "/app0/shaders/glsl/ufg/validation_r8.spv",
+            "/app0/shaders/glsl/ufg/validation_rgba16f.spv", "/app0/shaders/glsl/ufg/validation_r32f.spv",
+            "/app0/shaders/glsl/ufg/validation_fp16.spv"
+        };
+        ufg_validate_shaders(physical,dev,queue,family,enabled.shaderStorageImageExtendedFormats,
+                             half.shaderFloat16,paths,&shaders);
+    }
+#endif
     if(present && !display_init(&display,physical,dev,family,W,H))goto done;
     VkDescriptorSetLayoutBinding bindings[N]={0};
     VkDescriptorBufferInfo infos[N]={0};VkWriteDescriptorSet writes[N]={0};
@@ -193,7 +224,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
                     display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000);
                 fprintf(stderr,"%s\n",summary);
-                FILE *report=fopen("/data/ufg_PPSA99280_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99281_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -218,7 +249,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                         hud=ufg_snapshot(&stats,display.refresh,2);
                     }
                     ufg_hud_draw(f[0].pixels,W,H,&hud);
-                    ufg_pf_hud(f[0].pixels,W,H,&preflight);
+                    ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders);
                     for(uint32_t j=0;j<display.count+1;j++)
                         if(!display_frame(&display,dev,queue,f[0].buffer,W,H))goto done;
                     VK_CHECK(vkQueueWaitIdle(queue));
@@ -264,9 +295,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             }
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
-                    ufg_pf_hud(f[0].pixels,W,H,&preflight);
+                    ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders);
             ufg_hud_draw(f[2].pixels,W,H,&hud);
-            ufg_pf_hud(f[2].pixels,W,H,&preflight);
+            ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders);
             stats.overlay_seconds+=now_seconds()-before;
         }
 #endif

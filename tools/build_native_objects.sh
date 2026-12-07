@@ -27,7 +27,14 @@ flags=(-std=c11 -O2 -ffunction-sections -fdata-sections -fno-omit-frame-pointer
 "$cc" "${flags[@]}" -c "$volk/volk.c" -o "$out/volk.o"
 "$cc" "${flags[@]}" -c "$template/ps5/src/platform.c" -o "$out/platform.o"
 glslangValidator -V "$root/native/shaders/midpoint.comp" -o "$out/midpoint.spv"
-for object in midpoint probe title_main volk platform; do
+"$cc" "${flags[@]}" -c "$root/native/lsfg_shader_validation.c" -o "$out/validation.o"
+for format in rgba8 r8 rgba16f r32f fp16; do
+    defines=(-DIMAGE_FORMAT="$format")
+    if [[ $format == fp16 ]]; then defines=(-DIMAGE_FORMAT=rgba8 -DTEST_FP16=1); fi
+    glslangValidator -V --target-env vulkan1.2 "${defines[@]}" "$root/native/shaders/lsfg_validation.comp" -o "$out/validation_$format.spv"
+    spirv-val --target-env vulkan1.2 "$out/validation_$format.spv"
+done
+for object in validation midpoint probe title_main volk platform; do
     readelf -h "$out/$object.o"
     readelf -h "$out/$object.o" | grep -q 'REL (Relocatable file)'
 done
