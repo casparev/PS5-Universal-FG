@@ -5,6 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
+#ifndef UFG_NATIVE_TITLE
+#include <chrono>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -77,6 +81,45 @@ uint32_t scene_pixel(int x, int y, int offset, int width, int height) {
     return 0xff211710u+shade*0x00010101u;
 }
 
+class LiveScene {
+public:
+    explicit LiveScene(VkExtent2D extent)
+        : width(extent.width), height(extent.height), base_left(width/12),
+          top(height*3/8), panel_width(width/5), panel_height(height/4),
+          background(size_t(width)*height), panel(size_t(panel_width)*panel_height) {
+        for (int y=0;y<height;++y)
+            for (int x=0;x<width;++x)
+                background[size_t(y)*width+x]=scene_pixel(x,y,-width,width,height);
+        for (int y=0;y<panel_height;++y)
+            for (int x=0;x<panel_width;++x)
+                panel[size_t(y)*panel_width+x]=scene_pixel(base_left+x,top+y,0,width,height);
+    }
+
+    void render(int offset, uint32_t* output) const {
+        std::memcpy(output,background.data(),background.size()*sizeof(uint32_t));
+        const int left=base_left+offset;
+        const int first=std::max(0,left);
+        const int last=std::min(width,left+panel_width);
+        if (first>=last) return;
+        for (int row=0;row<panel_height;++row) {
+            const size_t dst=size_t(top+row)*width+first;
+            const size_t src=size_t(row)*panel_width+(first-left);
+            std::memcpy(output+dst,panel.data()+src,size_t(last-first)*sizeof(uint32_t));
+        }
+    }
+
+    uint32_t pixel(int x,int y,int offset) const {
+        const int u=x-base_left-offset, v=y-top;
+        if (u>=0 && u<panel_width && v>=0 && v<panel_height)
+            return panel[size_t(v)*panel_width+u];
+        return background[size_t(y)*width+x];
+    }
+
+private:
+    int width, height, base_left, top, panel_width, panel_height;
+    std::vector<uint32_t> background, panel;
+};
+
 struct Fixture {
     VkExtent2D extent;
     VkInstance instance{};
@@ -98,7 +141,7 @@ struct Fixture {
     lsfg::Backend backend;
 
     bool owns_device=true;
-    bool live_scene=false;
+    std::unique_ptr<LiveScene> live_scene;
 
     explicit Fixture(VkExtent2D size) : extent(size) {}
     ~Fixture() {
@@ -112,7 +155,7 @@ struct Fixture {
         if (owns_device && instance) vkDestroyInstance(instance, nullptr);
     }
     uint32_t pixel(int x,int y,int offset) const {
-        return live_scene ? scene_pixel(x,y,offset,extent.width,extent.height) : texture_pixel(x,y,offset);
+        return live_scene ? live_scene->pixel(x,y,offset) : texture_pixel(x,y,offset);
     }
 
     VkDeviceSize bytes() const { return VkDeviceSize(extent.width)*extent.height*4; }
@@ -234,8 +277,12 @@ struct Fixture {
     }
 
     bool frame(int offset) {
-        for (unsigned y=0;y<extent.height;++y)
-            for (unsigned x=0;x<extent.width;++x) mapped[y*extent.width+x]=pixel(x,y,offset);
+        if (live_scene) live_scene->render(offset,mapped);
+        else {
+            for (unsigned y=0;y<extent.height;++y)
+                for (unsigned x=0;x<extent.width;++x)
+                    mapped[size_t(y)*extent.width+x]=texture_pixel(x,y,offset);
+        }
         check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush");
         check(vkResetCommandBuffer(cmd,0),"reset command buffer");
         VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -365,7 +412,7 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
 extern "C" int ufg_lsfg_live_reset(UfgLsfgLive* live) {
     try {
         auto& fixture=live->fixture;
-        fixture.live_scene=true;
+        if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent);
         fixture.backend.Reset();
         return !fixture.frame(0) && !fixture.frame(8);
     } catch (const std::exception& e) {
@@ -384,12 +431,11 @@ extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, 
         auto& fixture=live->fixture;
         if (!fixture.frame(current)) throw std::runtime_error("generated frame missing");
         if (quality) *quality=fixture.compare(current,current-previous);
-        for (unsigned y=0;y<fixture.extent.height;++y) {
-            for (unsigned x=0;x<fixture.extent.width;++x) {
-                size_t index=y*fixture.extent.width+x;
-                original[index]=bgra(fixture.pixel(x,y,previous));
-                generated[index]=bgra(fixture.mapped[index]);
-            }
+        fixture.live_scene->render(previous,original);
+        const size_t pixels=fixture.bytes()/sizeof(uint32_t);
+        for (size_t i=0;i<pixels;++i) {
+            original[i]=bgra(original[i]);
+            generated[i]=bgra(fixture.mapped[i]);
         }
         *ms=fixture.gpu_ms;
         return 1;
@@ -401,6 +447,26 @@ extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, 
 
 extern "C" void ufg_lsfg_live_close(UfgLsfgLive* live) { delete live; }
 #ifndef UFG_NATIVE_TITLE
+static void verify_renderer(VkExtent2D extent) {
+    LiveScene scene(extent);
+    std::vector<uint32_t> reference(size_t(extent.width)*extent.height);
+    auto actual=reference;
+    double old_ms=0, new_ms=0;
+    for (int offset : {-int(extent.width)/8,0,8,480,960,int(extent.width)}) {
+        const auto start=std::chrono::steady_clock::now();
+        for (unsigned y=0;y<extent.height;++y)
+            for (unsigned x=0;x<extent.width;++x)
+                reference[size_t(y)*extent.width+x]=scene_pixel(x,y,offset,extent.width,extent.height);
+        const auto baseline=std::chrono::steady_clock::now();
+        scene.render(offset,actual.data());
+        const auto optimized=std::chrono::steady_clock::now();
+        old_ms+=std::chrono::duration<double,std::milli>(baseline-start).count();
+        new_ms+=std::chrono::duration<double,std::milli>(optimized-baseline).count();
+        if (actual!=reference) throw std::runtime_error("optimized scene changed the input pixels");
+    }
+    std::printf("UFG_SCENE_RENDER_MATCH frames=6 reference_ms=%.3f cached_ms=%.3f\n",old_ms,new_ms);
+}
+
 int main(int argc,char** argv) {
     try {
         bool full=argc==3 && std::string_view(argv[2])=="--1440p";
@@ -408,6 +474,7 @@ int main(int argc,char** argv) {
         auto shaders=read_modules(argv[1]);
         UfgLsfgLive live(full ? VkExtent2D{2560,1440} : VkExtent2D{320,192});
         auto& fixture=live.fixture;
+        verify_renderer(fixture.extent);
         fixture.start(shaders);
         run_sessions(fixture);
         if (!fixture.timestamp_bits) throw std::runtime_error("compute timestamps unavailable");

@@ -18,6 +18,7 @@
 #include "lsfg_shader_validation.h"
 #include "lsfg_preflight_hud.h"
 #include "lsfg_native.h"
+#include "session_evidence.h"
 #include "notify.h"
 extern int sceKernelUsleep(uint32_t microseconds);
 #endif
@@ -37,6 +38,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     UfgLsfgQuality last_quality={0};
     uint64_t quality_checks=0, quality_worse=0;
     char quality_line[140]="";
+    UfgEvidence evidence={0};
+    double next_log=5;
     const char *lsfg_status="UNSUPPORTED FEATURES";
     double start=0, last_hud=-1;
     UfgHud hud={0};
@@ -205,6 +208,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     }
 #ifdef UFG_NATIVE_TITLE
     if(present){
+        ufg_evidence_open(&evidence);
+        ufg_evidence_log(&evidence,lsfg_status);
         if(!pad_open())fputs("UFG_PAD_WAITING player0\n",stderr);
         fputs("UFG_CONTINUOUS_READY cross_start circle_stop\n",stderr);
         fflush(stderr);
@@ -238,7 +243,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs,stats.elapsed),ufg_rate(stats.pairs*2,stats.elapsed),
                     display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000,lsfg?"LIVE":"OFF");
                 fprintf(stderr,"%s\n",summary);
-                FILE *report=fopen("/data/ufg_PPSA99284_performance.log","w");
+                ufg_evidence_log(&evidence,summary);
+                FILE *report=fopen("/data/ufg_PPSA99285_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -260,6 +266,10 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 hud=ufg_snapshot(&stats,display.refresh,0);
                 fprintf(stderr,"UFG_CONTINUOUS_START session=%" PRIu64 "\n",session);
                 fflush(stderr);
+                char line[128];
+                snprintf(line,sizeof(line),"START session=%" PRIu64 " mode=%s",session,lsfg?"LSFG":"SYNTHETIC");
+                ufg_evidence_log(&evidence,line);
+                next_log=5;
                 start=now_seconds();
             }
             if(!running){
@@ -276,6 +286,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     for(uint32_t j=0;j<display.count+1;j++)
                         if(!display_frame(&display,dev,queue,frozen->buffer,W,H))goto done;
                     VK_CHECK(vkQueueWaitIdle(queue));
+                    if(stats.pairs)
+                        ufg_evidence_log(&evidence,ufg_evidence_frame(&evidence,session,frozen->pixels)
+                                         ? "RESULTS_FRAME OK" : "RESULTS_FRAME UNAVAILABLE");
                     screen_dirty=0;
                 }
                 sceKernelUsleep(16000);
@@ -347,6 +360,18 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         if(present){
             ufg_record(&stats,ms,now_seconds()-start);
             if(display.submitted!=stats.pairs*2)goto done;
+            if(stats.elapsed>=next_log){
+                UfgHud sample=ufg_snapshot(&stats,display.refresh,0);
+                char line[320];
+                snprintf(line,sizeof(line),"SAMPLE session=%" PRIu64 " elapsed=%.3f pairs=%" PRIu64
+                         " total_sub_s=%.3f gpu_mean_ms=%.3f gpu_p95_ms=%.3f gpu_max_ms=%.3f"
+                         " quality_checks=%" PRIu64 " quality_worse=%" PRIu64 " last_mae=%.6f repeat_mae=%.6f",
+                         session,stats.elapsed,stats.pairs,ufg_rate(stats.pairs*2,stats.elapsed),
+                         sample.mean,sample.p95,sample.maximum,quality_checks,quality_worse,
+                         last_quality.mae,last_quality.repeat_mae);
+                ufg_evidence_log(&evidence,line);
+                next_log=stats.elapsed+5;
+            }
             ufg_advance(&motion);
             continue;
         }
@@ -375,6 +400,7 @@ done:
     if(dev){
         (void)vkDeviceWaitIdle(dev);
 #ifdef UFG_NATIVE_TITLE
+        if(evidence.log)fclose(evidence.log);
         ufg_lsfg_live_close(lsfg);
 #endif
         display_destroy(&display,instance,dev);
