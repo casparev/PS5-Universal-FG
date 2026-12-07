@@ -16,3 +16,6 @@ Reference: pinned VulkanTemplate skills/ps5-homebrew/references/vulkan-on-radv.m
 
 ## Sequence log collector
 Updated tools/ufg_native_log.py (9b2b233d4ad0ffa4dbef8152d6781f2c49ce1010) and its regression tests (53eaa6f991b2f6f9e811a2e564c7eedb299575be). It accepts live optional klog or --input existing log, recognizes v0.9 and requires 120 zero-error pair records, metrics, 120+120 successful present submissions, near-60 Hz mode, wall throughput and exit request before reporting SEQUENCE_SUBMITTED_EXIT_REQUESTED. Missing records give INCOMPLETE; any pixel mismatch remains FAIL. This tool is a separate repository helper, newer than the running native build; no change to the executable or transfer tool. Successful submissions are not proof of actual scanout or sustained 60 FPS. Tests pending CI verification at time of writing.
+
+## Complete private build verified
+Run 47826495962 job 146654081961 completed success on 2026-12-07. Native link and staging passed, eboot.bin 24,361,005 bytes. Log UFG_ARCHIVE_MODES_OK, PS5-UFG-PPSA99277.zip: OK, corresponding-source.tar.gz: OK, ufg_transfer.py: OK, UFG_PRIVATE_TEST_BUNDLE_OK. Owner artifact 16061904716 (340,529,995 bytes), PS5-UFG-sequence-v09-UNTESTED. Source and transfer helper included. Host log parser regression job 146657602704 passed all 22 tests. No hardware verification of sequence or automatic transfer yet.
