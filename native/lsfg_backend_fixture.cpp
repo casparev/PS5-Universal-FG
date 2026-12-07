@@ -48,13 +48,33 @@ lsfg::ShaderModules read_modules(const char* path) {
 
 // Texture translated by a known integer offset. Only source images reach LSFG.
 // Reference pixels are evaluated separately after GPU readback.
-uint32_t pixel(int x, int y, int offset) {
+uint32_t texture_pixel(int x, int y, int offset) {
     unsigned u = static_cast<unsigned>(x-offset+4096), v = static_cast<unsigned>(y);
     unsigned tile = (u/31u)*37u + (v/27u)*59u;
     unsigned r = (tile + u*2u + v) & 255u;
     unsigned g = (tile*3u + u + v*2u) & 255u;
     unsigned b = (tile*7u + u + v) & 255u;
     return 0xff000000u | (b<<16) | (g<<8) | r;
+}
+
+// Fixed reference lines and a moving panel keep motion and edge artifacts visible.
+uint32_t scene_pixel(int x, int y, int offset, int width, int height) {
+    const int left=width/12+offset, top=height*3/8;
+    const int panel_width=width/5, panel_height=height/4;
+    const int u=x-left, v=y-top;
+    if (u>=0 && u<panel_width && v>=0 && v<panel_height) {
+        const int edge=std::max(2,height/240);
+        if (u<edge || v<edge || u>=panel_width-edge || v>=panel_height-edge)
+            return 0xffbddbc9u;
+        const int cell=std::max(6,width/80);
+        if (v>panel_height/2 && u>panel_width/5 && u<panel_width*4/5)
+            return (u/cell)%2 ? 0xff87aada : 0xff4c729d;
+        return ((u/cell)^(v/cell))&1 ? 0xff8bab52u : 0xff7a9845u;
+    }
+    const int grid=std::max(8,width/12);
+    if (x%grid<std::max(1,width/1280) || y==height/2) return 0xff3d3027u;
+    const unsigned shade=unsigned(y*14/height);
+    return 0xff211710u+shade*0x00010101u;
 }
 
 struct Fixture {
@@ -78,6 +98,7 @@ struct Fixture {
     lsfg::Backend backend;
 
     bool owns_device=true;
+    bool live_scene=false;
 
     explicit Fixture(VkExtent2D size) : extent(size) {}
     ~Fixture() {
@@ -90,6 +111,10 @@ struct Fixture {
         if (owns_device && device) vkDestroyDevice(device, nullptr);
         if (owns_device && instance) vkDestroyInstance(instance, nullptr);
     }
+    uint32_t pixel(int x,int y,int offset) const {
+        return live_scene ? scene_pixel(x,y,offset,extent.width,extent.height) : texture_pixel(x,y,offset);
+    }
+
     VkDeviceSize bytes() const { return VkDeviceSize(extent.width)*extent.height*4; }
 
 #ifndef UFG_NATIVE_TITLE
@@ -264,7 +289,7 @@ struct Fixture {
         return generated;
     }
 
-    void compare(int offset,int step) const {
+    UfgLsfgQuality compare(int offset,int step) const {
         double generated=0,repeat=0,next=0;
         for (unsigned y=0;y<extent.height;++y) for (unsigned x=0;x<extent.width;++x) {
             uint32_t mid=pixel(x,y,offset-step/2),prev=pixel(x,y,offset-step),cur=pixel(x,y,offset);
@@ -278,7 +303,7 @@ struct Fixture {
         double samples=3.0*extent.width*extent.height;
         std::printf("RGB MAE midpoint=%.4f repeat_previous=%.4f repeat_current=%.4f\n",
                     generated/samples,repeat/samples,next/samples);
-        if (generated >= std::min(repeat,next)) throw std::runtime_error("output did not beat both repeated frames");
+        return {generated/samples,std::min(repeat,next)/samples};
     }
 };
 }
@@ -290,7 +315,11 @@ static void run_sessions(Fixture& fixture) {
             int offset=(step>0 ? 0 : 64)+step*i;
             bool generated=fixture.frame(offset);
             if (generated!=(i>=2)) throw std::runtime_error("unexpected warmup/output order");
-            if (generated) fixture.compare(offset,step);
+            if (generated) {
+                auto quality=fixture.compare(offset,step);
+                if (quality.mae>=quality.repeat_mae)
+                    throw std::runtime_error("startup output did not beat both repeated frames");
+            }
         }
     }
     std::printf("UFG_LSFG_PASS inputs=%llu generated=%llu sessions=2\n",
@@ -336,6 +365,7 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
 extern "C" int ufg_lsfg_live_reset(UfgLsfgLive* live) {
     try {
         auto& fixture=live->fixture;
+        fixture.live_scene=true;
         fixture.backend.Reset();
         return !fixture.frame(0) && !fixture.frame(8);
     } catch (const std::exception& e) {
@@ -348,16 +378,16 @@ static uint32_t bgra(uint32_t rgba) {
     return (rgba&0xff00ff00u) | ((rgba&255u)<<16) | ((rgba>>16)&255u);
 }
 
-extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, int verify,
+extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, UfgLsfgQuality* quality,
                                   uint32_t* original, uint32_t* generated, double* ms) {
     try {
         auto& fixture=live->fixture;
         if (!fixture.frame(current)) throw std::runtime_error("generated frame missing");
-        if (verify) fixture.compare(current,current-previous);
+        if (quality) *quality=fixture.compare(current,current-previous);
         for (unsigned y=0;y<fixture.extent.height;++y) {
             for (unsigned x=0;x<fixture.extent.width;++x) {
                 size_t index=y*fixture.extent.width+x;
-                original[index]=bgra(pixel(x,y,previous));
+                original[index]=bgra(fixture.pixel(x,y,previous));
                 generated[index]=bgra(fixture.mapped[index]);
             }
         }
@@ -385,13 +415,18 @@ int main(int argc,char** argv) {
         std::vector<uint32_t> original(fixture.bytes()/4), generated(fixture.bytes()/4);
         for (int session=0;session<2;++session) {
             if (!ufg_lsfg_live_reset(&live)) throw std::runtime_error("live reset failed");
-            for (int previous : {8,16}) {
+            int previous=8;
+            for (int current : {16,24,16,8,0}) {
                 double ms=0;
-                if (!ufg_lsfg_live_pair(&live,previous,previous+8,true,original.data(),generated.data(),&ms))
+                UfgLsfgQuality quality{};
+                if (!ufg_lsfg_live_pair(&live,previous,current,&quality,original.data(),generated.data(),&ms))
                     throw std::runtime_error("live pair failed");
-                if (!(ms>0) || original[0]!=bgra(pixel(0,0,previous)))
+                if (!(ms>0) || original[0]!=bgra(fixture.pixel(0,0,previous)))
                     throw std::runtime_error("live timing or original pixel mismatch");
-                std::printf("UFG_LSFG_LIVE_PAIR gpu_ms=%.3f\n",ms);
+                if (!(quality.mae<quality.repeat_mae))
+                    throw std::runtime_error("live scene output did not beat both repeats");
+                std::printf("UFG_LSFG_LIVE_PAIR gpu_ms=%.3f previous=%d current=%d\n",ms,previous,current);
+                previous=current;
             }
         }
         return 0;

@@ -8,7 +8,8 @@ typedef struct UfgLsfgLive UfgLsfgLive;
 const char *ufg_lsfg_native_open(VkInstance, VkPhysicalDevice, VkDevice, VkQueue, uint32_t,
                                   uint32_t, float, UfgLsfgLive **);
 int ufg_lsfg_live_reset(UfgLsfgLive *);
-int ufg_lsfg_live_pair(UfgLsfgLive *, int previous, int current, int verify,
+typedef struct { double mae, repeat_mae; } UfgLsfgQuality;
+int ufg_lsfg_live_pair(UfgLsfgLive *, int previous, int current, UfgLsfgQuality *,
                       uint32_t *original, uint32_t *generated, double *ms);
 void ufg_lsfg_live_close(UfgLsfgLive *);
 #ifdef __cplusplus

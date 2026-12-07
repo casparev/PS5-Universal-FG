@@ -1,7 +1,7 @@
 name: Native PS5 adapter checks
 on:
   push:
-    branches: [main, dev/lsfg-shader-v013, dev/lsfg-backend-v014, dev/lsfg-live-v015]
+    branches: [main, dev/lsfg-shader-v013, dev/lsfg-backend-v014, dev/lsfg-live-v015, dev/lsfg-scene-v016]
     paths:
       - 'native/**'
       - 'tools/build_native_objects.sh'

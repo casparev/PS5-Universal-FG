@@ -71,8 +71,8 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,48,48,2200,440,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.15 - READY":s->final==1?"PS5-UFG 0.15 - RESULTS":"PS5-UFG 0.15 - LIVE",white);
-    ufg_text(pixels,w,h,72,106,4,s->lsfg_live?"LSFG X2 / LIVE BACKEND":"SYNTHETIC FG X2 / LSFG OFF",green);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.16 - READY":s->final==1?"PS5-UFG 0.16 - RESULTS":"PS5-UFG 0.16 - LIVE",white);
+    ufg_text(pixels,w,h,72,106,4,s->lsfg_live?(s->final==1?"LSFG X2 / FROZEN GENERATED FRAME":"LSFG X2 / LIVE BACKEND"):"SYNTHETIC FG X2 / LSFG OFF",green);
     if(s->elapsed>0)
         snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",
                  ufg_rate(s->real,s->elapsed),ufg_rate(s->generated,s->elapsed),ufg_rate(s->real+s->generated,s->elapsed));

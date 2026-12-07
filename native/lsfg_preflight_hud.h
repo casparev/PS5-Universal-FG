@@ -3,10 +3,10 @@
 #include "overlay.h"
 #include "lsfg_preflight.h"
 #include "lsfg_shader_validation.h"
-static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight *p,const UfgShaderReport *shaders,const char *lsfg_status){
+static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight *p,const UfgShaderReport *shaders,const char *lsfg_status,const char *quality){
     char line[160];
     const uint32_t bg=0xff121c2c, white=0xffe6edf7;
-    ufg_rect(pixels,w,h,48,950,2200,320,bg);
+    ufg_rect(pixels,w,h,48,950,2200,quality[0]?365:320,bg);
     snprintf(line,sizeof(line),"LSFG RESOURCE PREFLIGHT %s",ufg_pf_word(ufg_pf_gate(p)));
     ufg_text(pixels,w,h,72,970,4,line,white);
     snprintf(line,sizeof(line),"RGBA8 %s   R8 %s   RGBA16F %s   R32F %s",ufg_pf_word(p->rgba8),ufg_pf_word(p->r8),ufg_pf_word(p->rgba16f),ufg_pf_word(p->r32f));
@@ -24,5 +24,6 @@ static void ufg_pf_hud(uint32_t *pixels,unsigned w,unsigned h,const UfgPreflight
     ufg_text(pixels,w,h,72,1190,4,line,white);
     snprintf(line,sizeof(line),"LSFG STARTUP TEST %s",lsfg_status);
     ufg_text(pixels,w,h,72,1234,4,line,white);
+    if(quality[0])ufg_text(pixels,w,h,72,1278,4,quality,white);
 }
 #endif
