@@ -30,5 +30,23 @@ workflows passed. The local WSL build of `a1aa141` passed native linking,
 import checks and packaging. BFpilot verified 32 files and nine directory
 modes on the owner's PS5. The package is in `build/v018-local/package`.
 App ZIP SHA-256 `56dc0c137ee226d6f05c269f8e83ef38e86345cf3e73125d134d3307f0adadf9`.
-Native blit selection, controller switching and the PerfBar comparison
-await the owner's test.
+
+## Owner hardware result
+
+The recovered PS5 log shows startup PASS, `GPU_BLIT`, 18 completed
+measurement segments, 16 SQUARE toggles and two CIRCLE results captures.
+The owner confirmed the A/B behavior visually and through PerfBar.
+The last ON → OFF → ON sequence recorded:
+
+| Segment | Duration (s) | Original + generated | Total submissions/s |
+|---|---:|---:|---:|
+| LSFG ON | 47.481 | 1,423 + 1,423 | 59.940 |
+| FG OFF | 12.349 | 371 + 0 | 30.043 |
+| LSFG ON again | 4.065 | 122 + 122 | 60.027 |
+
+Across the capture, all 41 sampled generated outputs beat the repeat
+baseline. The longest ON interval reported 1.060 ms mean GPU pipeline time,
+6.333 ms mean preparation and 27.009 ms mean presentation wall time, which
+includes FIFO waiting. The retrieved RESULTS capture shows the last frozen
+generated frame and the GPU BLIT label. The application's scanout and HDMI
+fields remain N/A. Evidence is under `build/v018-local/evidence`.
