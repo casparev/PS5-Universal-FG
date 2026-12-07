@@ -23,3 +23,7 @@ Once the link gate passes, the next CI iteration can run the local staging recip
 
 ## Acceptance
 Native app launch and one 2560x1440 midpoint dispatch; zero pixel mismatches; notification; normal exit. No claim of 60 FPS presentation, LSFG support, or game capture from this diagnostic.
+
+## Staging CI failure and correction (2026-12-07)
+
+Run 47799909265: RADV archive, final link and deterministic libc.prx verification succeeded. Converter stopped with `no public SDK stub exports required symbol radv_EnumeratePhysicalDevices`. Mesa's pinned vk_entrypoints_gen.py documents missing weak implementations as NULL, and vk_instance.c supplies vk_common_EnumeratePhysicalDevices. Earlier import gate used nm uppercase U only, missing weak undefined imports. Local Clang/LLD 17 reproduction confirms hidden weak declaration resolves to zero, leaves a required dynamic import intact and introduces no relocation for the optional pointer. Updated check_native_link.sh generates hidden declarations only for undefined default-visible weak entries in the actual generated Mesa dispatch tables, repeats link, compares all remaining imports and checks SDK exports including weak imports. No dummy functions, no bypass of required import checks. Regression tests added. Native packaging must be revalidated in CI; no package available at this stage.
