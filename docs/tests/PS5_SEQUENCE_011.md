@@ -25,3 +25,26 @@ Owner reports that after using the standalone transfer correction, PS5-UFG Seque
 
 ## ShadowMountPlus logs — owner archive bfpilot-download(3).tar
 Inspected both members directly: debug.log (127113 bytes), debug.log.1 (97862 bytes). No kernel log or UFG_SEQUENCE_METRICS, UFG_PRESENT_SUBMITTED, UFG_PRESENT_WALL, UFG_NATIVE_SEQUENCE_OK records. debug.log lines 1202–1209 show successful installation of PPSA99277 at 14:39:46 from /data/homebrew/PPSA99277, bridge result 0x00000000. Lines 1216–1232: started pid 194 at 14:39:54, stopped 14:39:59, runtime release completed 14:40:00. Lines 1241–1257: started pid 196 at 14:40:30, stopped 14:40:35, runtime release completed 14:40:36. Two reproducible roughly five-second process lifetimes plus owner's moving-square observation confirm visible title execution; no exact exit code, completed pair count, GPU timing or scanout FPS proven. Do not divide expected frame count by process lifetime to claim FPS. Obtain ShadowMountPlus View Kernel Log immediately after a run. Owner requests mandatory on-screen telemetry in all subsequent graphical test builds; see docs/TELEMETRY.md.
+
+## Hardware kernel evidence — 2026-12-07
+Owner supplied kernel snapshot with two v0.9 sessions on PS5 Slim 13.60, native title PPSA99277, pids 196 and 198. Both show device=PlayStation 5 GPU (RADV NAVI21), UFG_DISPLAY_MODE 2560x1440 refresh_millihz=59940 and five registered videoout framebuffers (0–4). Individual shown pair records report mismatch_pixels=0. Exact summary records:
+
+```
+UFG_SEQUENCE_METRICS pairs=120 generated=120 mean_ms=0.244400 p95_ms=0.248400 max_ms=0.334640 over_16_67=0 over_33_33=0
+UFG_PRESENT_SUBMITTED real=120 generated=120 total=240 refresh_millihz=59940
+UFG_PRESENT_WALL elapsed_s=3.978075 submitted_per_s=60.331 (not measured scanout)
+UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG
+UFG_NATIVE_SEQUENCE_OK (present submitted, not measured scanout)
+```
+
+```
+UFG_SEQUENCE_METRICS pairs=120 generated=120 mean_ms=0.243579 p95_ms=0.247320 max_ms=0.249160 over_16_67=0 over_33_33=0
+UFG_PRESENT_SUBMITTED real=120 generated=120 total=240 refresh_millihz=59940
+UFG_PRESENT_WALL elapsed_s=3.978725 submitted_per_s=60.321 (not measured scanout)
+UFG_PRESENT_SEQUENCE_OK submitted only; not verified scanout or LSFG
+```
+
+Aggregate 480 successful present submissions in 7.956800 s = 60.325759/s, evenly divided between original and generated. Three image allocations total 44,236,800 bytes (42.1875 MiB), excluding swapchain and driver resources. GPU dispatch time is only known-motion synthetic interpolation, not total pipeline latency or LSFG performance. Do not equate submit throughput with measured scanout. Kernel reports DMEM 0x300000000 (12 GiB) and FMEM 0x1c000000 (448 MiB) for the second native app launch; these are budgets/sizes, not free memory or permission to access other apps.
+
+### Exit defect — still open
+After both successful presentation summaries, sceApplicationExitSpawn3 is called and the first process terminates; subsequent spawn of ELF path=exit fails with 0x80aa001a errno=22, followed by CRASH KILL_END and completed EndAppMount. This is separate from the prior initial-exec errno=13 defect and from GPU work. First session contains UFG_NATIVE_SEQUENCE_OK; second does not, so no confirmed clean exit or notification success. Race between termination and logging is plausible but not proven. The existing strict log parser's exit gate is not met. Verdict: hardware compute/present-submission PASS, clean exit FAIL/OPEN, physical scanout NOT MEASURED. Next version must retain final telemetry screen and investigate normal exit lifecycle using supported title APIs; no changes to memory budgets, system services or commercial games. Keep v0.9 as reference. No new binary produced in this documentation step.
