@@ -3,7 +3,7 @@
 Status: planned; no PS5 hardware tests performed. Target: PS5 Slim, firmware 13.60, Relapse (owner-reported).
 
 ## Baseline
-- Native PS5 edition; installed title ID PPSA04029 confirmed by owner. Application version remains unknown.
+- Native PS5 edition; installed title ID PPSA04029 confirmed by owner. Installed application version v02.120 reported by owner; executable/build fingerprint and hardware compatibility remain unverified.
 - Display capability reported by owner: up to 3840 × 2160 at 120 Hz. Actual negotiated output mode remains unverified.
 - Select Ray Tracing mode in the game. Keep native graphics settings and frame cap.
 - Start at 60 Hz SDR, without VRR, and target 2x interpolation from stock 30 FPS.
