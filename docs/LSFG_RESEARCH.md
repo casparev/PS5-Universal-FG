@@ -1,6 +1,6 @@
 # LSFG-first feasibility notes
 
-Target: Cyberpunk 2077 PPSA04029 v02.120, PS5 Slim 13.60 Relapse (owner reported). Display supports up to 4K120; start with 60 Hz SDR. No game patches, memory reservation modifications, graphics overrides or FPS unlocks.
+Primary game candidate: God of War Ragnarök (installed title ID and version pending); secondary candidate: Cyberpunk 2077 PPSA04029 v02.120. Target: PS5 Slim 13.60 Relapse (owner reported). Display supports up to 4K120; start with 60 Hz SDR. No game patches, memory reservation modifications, graphics overrides or FPS unlocks.
 
 ## Findings from upstream documentation
 
@@ -26,4 +26,4 @@ Thresholds are provisional: 3% rate deviation, 10% p95 tolerance, and near-integ
 
 Validate an authorized homebrew Vulkan capture/presentation test with independently owned image resources; measure actual allocation and GPU timing. Then evaluate legitimate user-owned LSFG assets in that environment. Investigate game-independent access separately. If the hardware cannot expose frames or allocate resources within the no-patch constraint, keep native output and report unsupported.
 
-No console payload or automatic activation exists at this stage.
+A standalone toolchain smoke-test ELF has been cross-compiled; no console capture, LSFG payload or automatic activation exists at this stage.
