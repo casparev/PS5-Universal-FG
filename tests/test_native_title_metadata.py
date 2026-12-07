@@ -1,0 +1,32 @@
+import importlib.util
+import pathlib
+import unittest
+
+PATH = pathlib.Path(__file__).resolve().parents[1] / "tools/native_title_metadata.py"
+SPEC = importlib.util.spec_from_file_location("native_title_metadata", PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class NativeTitleMetadataTests(unittest.TestCase):
+    def test_isolated_default_budget(self):
+        value = MODULE.metadata("PPSA99276")
+        self.assertEqual(value["titleId"], "PPSA99276")
+        self.assertEqual(value["conceptId"], "99276")
+        self.assertRegex(value["contentId"], r"^UP9000-PPSA99276_00-[A-Z0-9]{16}$")
+        self.assertEqual(value["attribute3"], 0)
+        self.assertNotIn("kernel", value)
+
+    def test_reject_known_upstream_titles(self):
+        for title in MODULE.RESERVED:
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                MODULE.metadata(title)
+
+    def test_reject_commercial_and_malformed_ids(self):
+        for title in ("PPSA08330", "PPSA04029", "../PPSA99276", "PPSA992760", "PPSA9927X"):
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                MODULE.metadata(title)
+
+
+if __name__ == "__main__":
+    unittest.main()
