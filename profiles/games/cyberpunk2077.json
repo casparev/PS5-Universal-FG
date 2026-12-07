@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "game": "Cyberpunk 2077",
+  "platform": "PS5",
+  "engine": "REDengine 4",
+  "title_id": null,
+  "game_version": null,
+  "reference_title_ids": [
+    "PPSA04029"
+  ],
+  "target": {
+    "model": "slim",
+    "firmware": "13.60",
+    "environment": "relapse"
+  },
+  "graphics_mode": "Ray Tracing",
+  "native_fps_target": 30,
+  "display_hz": 60,
+  "hdr": false,
+  "generator": "lsfg",
+  "multiplier": 2,
+  "game_patches": false,
+  "status": "unverified",
+  "auto_enable": false
+}
