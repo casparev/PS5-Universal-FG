@@ -4,7 +4,7 @@ Experimental research project aiming to enable automatic, game-independent frame
 
 ## Status: planning / host-side prototype
 
-Target environment reported by the project owner: PS5 Slim, firmware 13.60, Relapse. **Hardware and jailbreak compatibility have not been independently validated.** No PS5 payload, installer or working console frame capture is included yet. No commercial games are certified compatible.
+Target environment reported by the project owner: PS5 Slim, firmware 13.60, Relapse. **Hardware and jailbreak compatibility have not been independently validated.** A standalone PS5 toolchain smoke-test ELF has been cross-compiled; no hardware execution, installer or working console frame capture has been validated. No commercial games are certified compatible.
 
 ## Goals
 
@@ -24,6 +24,10 @@ LSFG is the first planned generator. MihawkGen and image-only optical-flow inter
 
 Lossless Scaling is proprietary: require a legitimately obtained user copy and verify applicable terms before integration or distribution. Do not bundle its DLL, extracted shaders, or private packs.
 
+## First game candidate
+
+[God of War Ragnarök](docs/tests/GOD_OF_WAR_RAGNAROK.md) is the primary commercial-game LSFG target (Favor Quality, 2160p/30 FPS target). [Cyberpunk 2077](docs/tests/CYBERPUNK2077.md) is retained as a secondary candidate. Both are unverified and automatic activation remains disabled.
+
 ## Host-side profile check
 
 Requires Python 3. Run from the repository root:
@@ -40,9 +44,9 @@ See [architecture and milestones](docs/ARCHITECTURE.md) and [LSFG feasibility no
 
 The first offline frame-timing probe is available: `python tools/frame_probe.py --synthetic`. It analyzes timing and illustrative image storage, not real PS5 capture. Run its six host-side tests with `python -m unittest discover -s tests -v`.
 
-## Native diagnostic v0.2
+## Native diagnostic v0.3
 
-The portable C11 probe core and host tests are now available. See [native probe instructions and limitations](docs/NATIVE_PROBE.md). The optional Vulkan standalone image allocation/clear experiment is implemented in source only and remains uncompiled and untested. No PS5 payload or game capture is available yet.
+The portable C11 probe core and host tests are now available. See [native probe instructions and limitations](docs/NATIVE_PROBE.md). The standalone Vulkan experiment passed on Linux llvmpipe; the separate PS5 SDK smoke-test cross-compile also passed in [GitHub Actions run 47780268600](https://github.com/casparev/PS5-Universal-FG/actions/runs/47780268600). The resulting ELF is not an LSFG implementation or a hardware-tested payload.
 
 ## References
 
