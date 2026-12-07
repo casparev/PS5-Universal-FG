@@ -1,5 +1,9 @@
 /* Owned synthetic 1440p frames. Known translation oracle, not optical flow. */
+#ifdef UFG_USE_VOLK
+#include <volk.h>
+#else
 #include <vulkan/vulkan.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,8 +17,7 @@ static uint32_t scene(unsigned x,unsigned y,unsigned shift){
     return (x>=600+shift && x<920+shift && y>=500 && y<820)
         ? UINT32_C(0xff40c0ff) : UINT32_C(0xff201008);
 }
-int main(int argc,char **argv){
-    if(argc!=2){fprintf(stderr,"usage: %s midpoint.spv\n",argv[0]);return 2;}
+int ufg_midpoint_run(const char *shader_path){
     VkInstance instance=0; VkPhysicalDevice physical=0,*devices=NULL;
     VkDevice dev=0; VkQueue queue=0; VkQueueFamilyProperties *families=NULL;
     VkDescriptorSetLayout layout=0; VkDescriptorPool dp=0; VkDescriptorSet set=0;
@@ -28,6 +31,9 @@ int main(int argc,char **argv){
     VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="UFG midpoint",.apiVersion=VK_API_VERSION_1_0};
     VkInstanceCreateInfo ii={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app};
     VK_CHECK(vkCreateInstance(&ii,NULL,&instance));
+#ifdef UFG_USE_VOLK
+    volkLoadInstance(instance);
+#endif
     VK_CHECK(vkEnumeratePhysicalDevices(instance,&count,NULL));
     if(!count || !(devices=calloc(count,sizeof(*devices))))goto done;
     VK_CHECK(vkEnumeratePhysicalDevices(instance,&count,devices));
@@ -49,7 +55,11 @@ int main(int argc,char **argv){
     float priority=1;
     VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
     VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi};
-    VK_CHECK(vkCreateDevice(physical,&di,NULL,&dev));vkGetDeviceQueue(dev,family,0,&queue);
+    VK_CHECK(vkCreateDevice(physical,&di,NULL,&dev));
+#ifdef UFG_USE_VOLK
+    volkLoadDevice(dev);
+#endif
+    vkGetDeviceQueue(dev,family,0,&queue);
     VkDescriptorSetLayoutBinding bindings[N]={0};
     VkDescriptorBufferInfo infos[N]={0};VkWriteDescriptorSet writes[N]={0};
     for(unsigned i=0;i<N;i++){
@@ -83,7 +93,7 @@ int main(int argc,char **argv){
     VkPushConstantRange pr={.stageFlags=VK_SHADER_STAGE_COMPUTE_BIT,.size=sizeof(params)};
     VkPipelineLayoutCreateInfo pli={.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,.setLayoutCount=1,.pSetLayouts=&layout,.pushConstantRangeCount=1,.pPushConstantRanges=&pr};
     VK_CHECK(vkCreatePipelineLayout(dev,&pli,NULL,&pl));
-    file=fopen(argv[1],"rb");if(!file || fseek(file,0,SEEK_END))goto done;
+    file=fopen(shader_path,"rb");if(!file || fseek(file,0,SEEK_END))goto done;
     long len=ftell(file);if(len<20 || len>1048576 || len%4 || fseek(file,0,SEEK_SET))goto done;
     code=malloc((size_t)len);if(!code || fread(code,1,(size_t)len,file)!=(size_t)len || code[0]!=UINT32_C(0x07230203))goto done;
     VkShaderModuleCreateInfo sm={.sType=VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,.codeSize=(size_t)len,.pCode=code};
@@ -115,9 +125,9 @@ int main(int argc,char **argv){
     if(!ufg_timestamp_ms(ticks[0],ticks[1],bits,props.limits.timestampPeriod,&ms))goto done;
     size_t errors=0;
     for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)if(f[2].pixels[(size_t)y*W+x]!=scene(x,y,DX/2))errors++;
-    printf("device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
+    fprintf(stderr,"device=%s size=%dx%d allocation_bytes=%" PRIu64 " dispatch_ms=%.6f mismatch_pixels=%zu\n",props.deviceName,W,H,total,ms,errors);
     if(errors)goto done;
-    puts("UFG_MIDPOINT_OK known motion only; no presentation or LSFG");rc=0;
+    fputs("UFG_MIDPOINT_OK known motion only; no presentation or LSFG\n",stderr);rc=0;
 done:
     if(file)fclose(file);free(code);free(families);free(devices);
     if(dev){
@@ -140,3 +150,13 @@ done:
     if(instance)vkDestroyInstance(instance,NULL);
     return rc;
 }
+
+#ifndef UFG_NO_MAIN
+int main(int argc,char **argv){
+    if(argc!=2){fprintf(stderr,"usage: %s midpoint.spv\n",argv[0]);return 2;}
+#ifdef UFG_USE_VOLK
+    if(volkInitialize()!=VK_SUCCESS){fputs("No Vulkan loader\n",stderr);return 2;}
+#endif
+    return ufg_midpoint_run(argv[1]);
+}
+#endif
