@@ -71,7 +71,21 @@ cp -r "$app/licenses" "$source/"
 tar -C "$scratch" -czf "$out/PS5-UFG-corresponding-source.tar.gz" source
 cp "$source/REVISIONS.txt" "$app/REVISIONS.txt"
 (cd "$app" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c SHA256SUMS)
+# Preserve normal directory traversal and executable modes in the ZIP.
+find "$app" -type d -exec chmod 0755 {} +
+find "$app" -type f -exec chmod 0644 {} +
+chmod 0755 "$app/eboot.bin" "$app/sce_module/libc.prx"
 (cd "$(dirname "$app")" && python3 -m zipfile -c "$out/PS5-UFG-Compute-PPSA99276.zip" PPSA99276)
+python3 - "$out/PS5-UFG-Compute-PPSA99276.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    for name in ("PPSA99276/eboot.bin", "PPSA99276/sce_module/libc.prx"):
+        assert z.getinfo(name).external_attr >> 16 & 0o777 == 0o755, name
+    for entry in z.infolist():
+        expected = 0o755 if entry.is_dir() or entry.filename.endswith(("/eboot.bin", ".prx")) else 0o644
+        assert entry.external_attr >> 16 & 0o777 == expected, entry.filename
+print("UFG_ARCHIVE_MODES_OK")
+PY
 python3 -m zipfile -t "$out/PS5-UFG-Compute-PPSA99276.zip"
 (cd "$out" && sha256sum PS5-UFG-Compute-PPSA99276.zip PS5-UFG-corresponding-source.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
 echo UFG_PRIVATE_TEST_BUNDLE_OK
