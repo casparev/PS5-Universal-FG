@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Generate metadata for an independent UFG test title. No deployment."""
+import argparse
+import json
+import re
+from pathlib import Path
+
+# Known upstream test titles must never be reused.
+RESERVED = {
+    "PPSA99002", "PPSA99008", "PPSA99010", "PPSA99011",
+    "PPSA99014", "PPSA99015", "PPSA99100", "PPSA99130",
+    "PPSA99169", "PPSA99988", "PPSA99996", "PPSA99997",
+    "PPSA99998", "PPSA99999",
+}
+
+
+def metadata(title_id: str) -> dict:
+    if not re.fullmatch(r"PPSA99[0-9]{3}", title_id):
+        raise ValueError("use a dedicated PPSA99xxx homebrew test ID")
+    if title_id in RESERVED:
+        raise ValueError("known upstream title ID; choose another")
+    return {
+        "ageLevel": {"default": 0},
+        "applicationCategoryType": 0,
+        "applicationDrmType": "free",
+        "attribute": 0,
+        "attribute2": 0,
+        "attribute3": 0,
+        "conceptId": title_id[4:],
+        "contentBadgeType": 1,
+        "contentId": f"UP9000-{title_id}_00-UFGCOMPUTE000001",
+        "contentVersion": "01.000.008",
+        "downloadDataSize": 256,
+        "gameIntent": {"permittedIntents": [{"intentType": "launchActivity"}]},
+        "localizedParameters": {
+            "defaultLanguage": "en-US",
+            "en-US": {"titleName": "PS5-UFG Compute"},
+        },
+        "masterVersion": "01.00",
+        "pubtools": {
+            "creationDate": "2026-12-07 00:00:00",
+            "loudnessSnd0": "-28.00",
+            "toolVersion": "2.00",
+        },
+        "requiredSystemSoftwareVersion": "0x0000000000000000",
+        "sdkVersion": "0x0000000000000000",
+        "titleId": title_id,
+        "versionFileUri": "",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("title_id")
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    try:
+        value = metadata(args.title_id)
+    except ValueError as exc:
+        parser.error(str(exc))
+    # Refuse to overwrite an existing metadata file or title.
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("x", encoding="utf-8") as file:
+        json.dump(value, file, indent=2)
+        file.write("\n")
+
+
+if __name__ == "__main__":
+    main()
