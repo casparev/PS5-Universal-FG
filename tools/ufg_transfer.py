@@ -97,21 +97,28 @@ class BFpilot:
 
     def verify_mode(self, path, directory, mode, size=None):
         info = self.info(path)
-        if info.get("path") != path or info.get("remote") is not False or info.get("dir") is not directory:
-            raise RuntimeError("unexpected stat: " + path)
+        if info.get("path") != path or info.get("remote", False) is not False or info.get("dir") is not directory:
+            raise RuntimeError("unexpected stat: " + path + " " + repr(info))
         if size is not None and info.get("size") != size:
             raise RuntimeError("wrong file size: " + path)
         if info.get("mode") != mode:
-            body = urlencode({"path": path, "mode": format(mode, "o"), "recursive": "0"}).encode()
-            self.request("POST", "/api/fs/chmod", body, "application/x-www-form-urlencoded")
+            query = urlencode({"path": path, "mode": format(mode, "o"), "recursive": "0"})
+            self.request("GET", "/api/fs/chmod?" + query)
             info = self.info(path)
-            if info.get("mode") != mode or info.get("dir") is not directory or (size is not None and info.get("size") != size):
+            if info.get("path") != path or info.get("remote", False) is not False or info.get("mode") != mode or info.get("dir") is not directory or (size is not None and info.get("size") != size):
                 raise RuntimeError("permission verification failed: " + path)
 
-    def mkdir(self, path):
-        if self.info(path, missing=True) is not None:
-            raise RuntimeError("directory already exists: " + path)
-        self.request("GET", "/api/fs/mkdir?" + urlencode({"path": path}))
+    def mkdir(self, path, resume_empty=False):
+        existing = self.info(path, missing=True)
+        if existing is not None:
+            if not resume_empty or existing.get("path") != path or existing.get("remote", False) is not False or existing.get("dir") is not True:
+                raise RuntimeError("directory already exists: " + path)
+            listing = self.request("GET", "/api/fs/list?" + urlencode({"path": path}))
+            if listing.get("path") != path or listing.get("entries") != []:
+                raise RuntimeError("resume requires a confirmed empty directory: " + path)
+            print("Ripresa cartella vuota:", path)
+        else:
+            self.request("GET", "/api/fs/mkdir?" + urlencode({"path": path}))
         self.verify_mode(path, True, 0o755)
 
     def upload(self, path, data, mode):
@@ -127,11 +134,11 @@ class BFpilot:
         print(f"OK {mode:04o} {path}", flush=True)
 
 
-def deploy(client, root, dirs, files):
+def deploy(client, root, dirs, files, resume_empty=False):
     if not client.info(PARENT).get("dir"):
         raise RuntimeError("homebrew folder unavailable")
     for path in dirs:
-        client.mkdir(PARENT + "/" + path)
+        client.mkdir(PARENT + "/" + path, resume_empty=resume_empty and path == root)
     for path, data, mode in files:
         client.upload(PARENT + "/" + path, data, mode)
 
@@ -140,6 +147,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive")
     parser.add_argument("--port", type=int, default=5905)
+    parser.add_argument("--resume-empty", action="store_true", help="reuse only the verified empty title root left by a failed attempt")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("invalid port")
@@ -149,7 +157,7 @@ def main():
     print("Chiudi i giochi. Per aggiornamenti, rimuovi prima la precedente sorgente UFG dal gestore, senza toccare altri titoli.")
     if input("Confermi che non esistono altre sorgenti di questo Title ID? Scrivi SI: ").strip().upper() != "SI":
         return 0
-    deploy(BFpilot(args.port), root, dirs, files)
+    deploy(BFpilot(args.port), root, dirs, files, resume_empty=args.resume_empty)
     print("UFG_TRANSFER_OK: file, SHA-256 e permessi verificati sulla console.")
     print("Avvia la scansione ShadowMountPlus. Nessun avvio automatico.")
     return 0
