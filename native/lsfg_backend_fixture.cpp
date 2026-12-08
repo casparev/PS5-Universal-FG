@@ -167,6 +167,10 @@ struct Fixture {
     VmaAllocation scene_memory{};
     std::vector<uint8_t> external_source;
     char source_digest[65]{};
+    std::vector<uint32_t> clip;
+    char clip_digest[65]{};
+    bool use_clip=false;
+    static constexpr int clip_width=320,clip_height=180,clip_phases=32,clip_scale=8;
     lsfg::Backend backend;
 
     bool owns_device=true;
@@ -185,6 +189,7 @@ struct Fixture {
         if (owns_device && instance) vkDestroyInstance(instance, nullptr);
     }
     uint32_t pixel(int x,int y,int offset) const {
+        if(use_clip)return clip_frame(offset)[size_t(y/clip_scale)*clip_width+x/clip_scale];
         if(live_scene)return live_scene->pixel(x,y,offset);
         if(external_source.empty())return texture_pixel(x,y,offset);
         constexpr int margin=64;
@@ -194,6 +199,46 @@ struct Fixture {
         uint32_t value;
         std::memcpy(&value,external_source.data()+8+(size_t(y)*row_width+col)*4,sizeof(value));
         return value;
+    }
+
+    const uint32_t *clip_frame(int offset) const {
+        const unsigned phase=static_cast<unsigned>(offset/4)%clip_phases;
+        return clip.data()+size_t(phase)*clip_width*clip_height;
+    }
+
+    void load_clip(const char *path) {
+        if(extent.width!=clip_width*clip_scale || extent.height!=clip_height*clip_scale)
+            throw std::runtime_error("invalid external clip extent");
+        constexpr size_t pixels=size_t(clip_width)*clip_height*clip_phases;
+        std::ifstream file(path,std::ios::binary|std::ios::ate);
+        if(!file || file.tellg()!=static_cast<std::streamoff>(8+pixels*4))
+            throw std::runtime_error("external clip missing or has wrong size");
+        std::vector<uint8_t> data(8+pixels*4);
+        file.seekg(0);
+        if(!file.read(reinterpret_cast<char*>(data.data()),data.size()) ||
+           std::memcmp(data.data(),"UFGCLP01",8)!=0)
+            throw std::runtime_error("invalid external clip");
+        uint8_t digest[32];
+        ufg_sha256(data,digest);
+        for(size_t i=0;i<sizeof(digest);i++)std::snprintf(clip_digest+2*i,3,"%02x",digest[i]);
+        clip.resize(pixels);
+        std::memcpy(clip.data(),data.data()+8,pixels*4);
+    }
+
+    void render(int offset,uint32_t *target) const {
+        if(use_clip){
+            const auto *pixels=clip_frame(offset);
+            for(int y=0;y<clip_height;y++){
+                auto *row=target+size_t(y*clip_scale)*extent.width;
+                for(int x=0;x<clip_width;x++)
+                    std::fill_n(row+x*clip_scale,clip_scale,pixels[y*clip_width+x]);
+                for(int i=1;i<clip_scale;i++)std::copy_n(row,extent.width,row+i*extent.width);
+            }
+        }else if(live_scene)live_scene->render(offset,target);
+        else{
+            for(unsigned y=0;y<extent.height;y++)for(unsigned x=0;x<extent.width;x++)
+                target[size_t(y)*extent.width+x]=pixel(x,y,offset);
+        }
     }
 
     void load_external_source(const char *path) {
@@ -419,12 +464,7 @@ struct Fixture {
     }
 
     bool frame(int offset,bool readback=true) {
-        if (live_scene) live_scene->render(offset,mapped);
-        else {
-            for (unsigned y=0;y<extent.height;++y)
-                for (unsigned x=0;x<extent.width;++x)
-                    mapped[size_t(y)*extent.width+x]=pixel(x,y,offset);
-        }
+        render(offset,mapped);
         check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush");
         begin_commands();
         VkImage input=backend.FrameImage();
@@ -520,10 +560,11 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
         fixture.queue=queue;
         fixture.family=family;
         fixture.create_resources(shaders);
-        fixture.load_external_source("/data/ufg-lsfg/PPSA99294-source.rgba");
+        fixture.load_external_source("/data/ufg-lsfg/PPSA99295-source.rgba");
         fixture.enable_capture();
         run_sessions(fixture);
         std::vector<uint8_t>().swap(fixture.external_source);
+        fixture.load_clip("/data/ufg-lsfg/PPSA99295-clip.rgba");
         fixture.create_timing(bits,period);
         *result=live.release();
         return "PASS - EXTERNAL SOURCE / 4 OUTPUTS";
@@ -551,9 +592,12 @@ static uint32_t bgra(uint32_t rgba) {
     return (rgba&0xff00ff00u) | ((rgba&255u)<<16) | ((rgba>>16)&255u);
 }
 
-extern "C" int ufg_lsfg_live_scene(UfgLsfgLive* live,int night) {
+extern "C" int ufg_lsfg_live_scene(UfgLsfgLive* live,int scene) {
     try {
-        live->fixture.live_scene=std::make_unique<LiveScene>(live->fixture.extent,night!=0);
+        auto& fixture=live->fixture;
+        if(scene==2 && fixture.clip.empty())return 0;
+        if(scene!=2)fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,scene==1);
+        fixture.use_clip=scene==2;
         return 1;
     } catch (const std::exception& e) {
         std::fprintf(stderr,"UFG_LSFG_SCENE_FAIL %s\n",e.what());
@@ -565,7 +609,7 @@ extern "C" int ufg_lsfg_live_original(UfgLsfgLive* live,int offset,uint32_t* ori
     try {
         auto& fixture=live->fixture;
         if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,false);
-        fixture.live_scene->render(offset,original);
+        fixture.render(offset,original);
         const size_t pixels=fixture.bytes()/sizeof(uint32_t);
         for (size_t i=0;i<pixels;++i) original[i]=bgra(original[i]);
         return 1;
@@ -581,7 +625,7 @@ extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, 
         auto& fixture=live->fixture;
         if (!fixture.frame(current,quality || generated)) throw std::runtime_error("generated frame missing");
         if (quality) *quality=fixture.compare(current,current-previous);
-        fixture.live_scene->render(previous,original);
+        fixture.render(previous,original);
         const size_t pixels=fixture.bytes()/sizeof(uint32_t);
         for (size_t i=0;i<pixels;++i) original[i]=bgra(original[i]);
         if (generated)
@@ -602,6 +646,9 @@ extern "C" double ufg_lsfg_capture_ms(UfgLsfgLive* live) {
 }
 extern "C" const char* ufg_lsfg_external_digest(UfgLsfgLive* live) {
     return live->fixture.source_digest;
+}
+extern "C" const char* ufg_lsfg_clip_digest(UfgLsfgLive* live) {
+    return live->fixture.clip_digest;
 }
 
 extern "C" int ufg_lsfg_live_read_output(UfgLsfgLive* live,uint32_t* output) {

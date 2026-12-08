@@ -35,7 +35,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
 #ifdef UFG_NATIVE_TITLE
     UfgShaderReport shaders={0};
     UfgLsfgLive *lsfg=NULL;
-    int gpu_present=0, fg_enabled=1, night=0;
+    int gpu_present=0, fg_enabled=1, live_scene=0;
+    const char *scene_names[]={"DUSK","NIGHT","PC_CLIP"};
     unsigned last_original_shift=0;
     const char *present_path="CPU";
     UfgLsfgQuality last_quality={0};
@@ -231,6 +232,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             snprintf(source,sizeof(source),"EXTERNAL_SOURCE capture=EXACT lsfg_outputs=4 sha256=%s",
                      ufg_lsfg_external_digest(lsfg));
             ufg_evidence_log(&evidence,source);
+            snprintf(source,sizeof(source),"PC_CLIP width=320 height=180 phases=32 sha256=%s",
+                     ufg_lsfg_clip_digest(lsfg));
+            ufg_evidence_log(&evidence,source);
         }
         ufg_evidence_log(&evidence,present_path);
         ufg_evidence_log(&evidence,ufg_videoout_start()?"VIDEOOUT_WORKER nominal_sleep_us=4000":"VIDEOOUT_WORKER UNAVAILABLE");
@@ -271,7 +275,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     display.refresh,hud.mean,hud.p95,hud.maximum,stats.overlay_seconds*1000,
                     stats.pairs?stats.prepare_seconds*1000/stats.pairs:0,
                     stats.pairs?stats.present_seconds*1000/stats.pairs:0,fg_enabled?present_path:"ORIGINAL_ONLY",
-                    fg_enabled&&lsfg?"LIVE":"OFF",toggle?"TOGGLE":cut?"SCENE_CUT":"CIRCLE",night?"NIGHT":"DUSK",
+                    fg_enabled&&lsfg?"LIVE":"OFF",toggle?"TOGGLE":cut?"SCENE_CUT":"CIRCLE",scene_names[live_scene],
                     stats.pairs?first_frame_id:0,stats.pairs?last_frame_id:0,
                     fg_enabled?(lsfg?"O_L":"O_S"):"O");
                 fprintf(stderr,"%s\n",summary);
@@ -279,10 +283,10 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 if(lsfg && fg_enabled && stats.generated){
                     char capture_line[256];
                     snprintf(capture_line,sizeof(capture_line),
-                             "CAPTURE session=%" PRIu64 " source=OWNED_IMAGE startup_oracle=EXACT"
+                             "CAPTURE session=%" PRIu64 " source=%s startup_oracle=EXACT"
                              " capture_first=%" PRIu64 " capture_last=%" PRIu64
                              " fg_id_first=%" PRIu64 " fg_id_last=%" PRIu64 " fg_id_step=2 copy_mean_ms=%.6f",
-                             session,completed_captures-stats.generated+1,completed_captures,
+                             session,live_scene==2?"PC_CLIP":"OWNED_IMAGE",completed_captures-stats.generated+1,completed_captures,
                              first_frame_id+1,last_frame_id,capture_sum_ms/stats.generated);
                     ufg_evidence_log(&evidence,capture_line);
                 }
@@ -308,7 +312,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                FILE *report=fopen("/data/ufg_PPSA99294_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99295_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -325,8 +329,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 if(toggle || cut){
                     if(toggle)fg_enabled=!fg_enabled;
                     if(cut){
-                        night=!night;
-                        if(!ufg_lsfg_live_scene(lsfg,night))goto done;
+                        live_scene=(live_scene+1)%3;
+                        if(!ufg_lsfg_live_scene(lsfg,live_scene))goto done;
                     }
                     if(fg_enabled && lsfg && !ufg_lsfg_live_reset(lsfg,last_original_shift,motion.shift))goto done;
                 }else{
@@ -345,7 +349,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 fflush(stderr);
                 char line[160];
                 snprintf(line,sizeof(line),"START session=%" PRIu64 " mode=%s scene=%s next_frame_id=%" PRIu64,
-                         session,fg_enabled?(lsfg?"LSFG":"SYNTHETIC"):"ORIGINAL_ONLY",night?"NIGHT":"DUSK",first_frame_id);
+                         session,fg_enabled?(lsfg?"LSFG":"SYNTHETIC"):"ORIGINAL_ONLY",scene_names[live_scene],first_frame_id);
                 ufg_evidence_log(&evidence,line);
                 next_log=5;
                 start=now_seconds();
@@ -364,6 +368,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     hud.fg_bypass=!fg_enabled;
                     hud.lsfg_live=lsfg!=NULL;
                     hud.lsfg_gpu=gpu_present;
+                    hud.source_pc=stats.pairs && live_scene==2;
                     Frame *frozen=lsfg && stats.generated ? &f[2] : &f[0];
                     if(gpu_present && stats.generated && !ufg_lsfg_live_read_output(lsfg,frozen->pixels))goto done;
                     ufg_hud_draw(frozen->pixels,W,H,&hud);
@@ -449,6 +454,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             hud.fg_bypass=!fg_enabled;
             hud.lsfg_live=lsfg!=NULL;
             hud.lsfg_gpu=gpu_present;
+            hud.source_pc=live_scene==2;
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
             ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);

@@ -1,0 +1,5 @@
+# Test 032 — PC clip in the live test
+
+v0.27 PPSA99295 keeps the independent VideoOut sampler and the existing DUSK and NIGHT controls. TRIANGLE cycles DUSK, NIGHT and CLIP PC. The last scene uses a clip prerendered on the PC and transferred separately via BFpilot. The title validates its header and length, logs the SHA-256 and loads it before LIVE. The 320×180 clip has 32 phases, including reference frames between adjacent originals. Both modes use the same clip and expand it to the 1440p title size with nearest-neighbor sampling. SQUARE switches between originals-only and LSFG. The test continues until CIRCLE or manual close.
+
+Enter LIVE, press TRIANGLE twice from DUSK, then compare LSFG on and off in CLIP PC. Verify that clip capture ranges map to LSFG submission IDs, compare the motion oracle against repeats, and report cadence and gaps from VideoOut. The clip is preloaded. This test measures continuous use of externally produced frames inside the owned title. The network transport is outside LIVE timing and GPU sharing with another PS5 title remains open.

@@ -29,12 +29,12 @@ def metadata(title_id: str) -> dict:
         "conceptId": title_id[4:],
         "contentBadgeType": 1,
         "contentId": f"UP9000-{title_id}_00-UFGCOMPUTE000001",
-        "contentVersion": {"PPSA99277":"01.000.009","PPSA99278":"01.000.010","PPSA99279":"01.000.011","PPSA99280":"01.000.012","PPSA99281":"01.000.013","PPSA99282":"01.000.014","PPSA99283":"01.000.015","PPSA99284":"01.000.016","PPSA99285":"01.000.017","PPSA99286":"01.000.018","PPSA99287":"01.000.019","PPSA99288":"01.000.020","PPSA99289":"01.000.021","PPSA99290":"01.000.022","PPSA99291":"01.000.023","PPSA99292":"01.000.024","PPSA99293":"01.000.025","PPSA99294":"01.000.026"}.get(title_id,"01.000.008"),
+        "contentVersion": {"PPSA99277":"01.000.009","PPSA99278":"01.000.010","PPSA99279":"01.000.011","PPSA99280":"01.000.012","PPSA99281":"01.000.013","PPSA99282":"01.000.014","PPSA99283":"01.000.015","PPSA99284":"01.000.016","PPSA99285":"01.000.017","PPSA99286":"01.000.018","PPSA99287":"01.000.019","PPSA99288":"01.000.020","PPSA99289":"01.000.021","PPSA99290":"01.000.022","PPSA99291":"01.000.023","PPSA99292":"01.000.024","PPSA99293":"01.000.025","PPSA99294":"01.000.026","PPSA99295":"01.000.027"}.get(title_id,"01.000.008"),
         "downloadDataSize": 256,
         "gameIntent": {"permittedIntents": [{"intentType": "launchActivity"}]},
         "localizedParameters": {
             "defaultLanguage": "en-US",
-            "en-US": {"titleName": {"PPSA99277":"PS5-UFG Sequence","PPSA99278":"PS5-UFG Performance","PPSA99279":"PS5-UFG Continuous","PPSA99280":"PS5-UFG Compatibility","PPSA99281":"PS5-UFG Shader Validation","PPSA99282":"PS5-UFG LSFG Test","PPSA99283":"PS5-UFG LSFG Live","PPSA99284":"PS5-UFG LSFG Motion","PPSA99285":"PS5-UFG LSFG Motion v0.17","PPSA99286":"PS5-UFG LSFG GPU Present","PPSA99287":"PS5-UFG LSFG Scenes","PPSA99288":"PS5-UFG Frame Trace","PPSA99289":"PS5-UFG VideoOut Trace","PPSA99290":"PS5-UFG Readable HUD","PPSA99291":"PS5-UFG VideoOut Cadence","PPSA99292":"PS5-UFG VideoOut Sampler","PPSA99293":"PS5-UFG Owned Capture","PPSA99294":"PS5-UFG External Source"}.get(title_id,"PS5-UFG Compute")},
+            "en-US": {"titleName": {"PPSA99277":"PS5-UFG Sequence","PPSA99278":"PS5-UFG Performance","PPSA99279":"PS5-UFG Continuous","PPSA99280":"PS5-UFG Compatibility","PPSA99281":"PS5-UFG Shader Validation","PPSA99282":"PS5-UFG LSFG Test","PPSA99283":"PS5-UFG LSFG Live","PPSA99284":"PS5-UFG LSFG Motion","PPSA99285":"PS5-UFG LSFG Motion v0.17","PPSA99286":"PS5-UFG LSFG GPU Present","PPSA99287":"PS5-UFG LSFG Scenes","PPSA99288":"PS5-UFG Frame Trace","PPSA99289":"PS5-UFG VideoOut Trace","PPSA99290":"PS5-UFG Readable HUD","PPSA99291":"PS5-UFG VideoOut Cadence","PPSA99292":"PS5-UFG VideoOut Sampler","PPSA99293":"PS5-UFG Owned Capture","PPSA99294":"PS5-UFG External Source","PPSA99295":"PS5-UFG External Clip"}.get(title_id,"PS5-UFG Compute")},
         },
         "masterVersion": "01.00",
         "pubtools": {

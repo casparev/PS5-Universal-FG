@@ -13,7 +13,7 @@ typedef struct {
     double elapsed, latest, mean, p95, maximum;
     uint64_t over16, over33;
     int final;
-    int lsfg_live, lsfg_gpu, fg_bypass;
+    int lsfg_live, lsfg_gpu, fg_bypass, source_pc;
 } UfgHud;
 
 static const uint8_t *ufg_glyph(char c){
@@ -74,7 +74,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.26 - READY":s->final==1?"PS5-UFG 0.26 - RESULTS":"PS5-UFG 0.26 - LIVE",white);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.27 - READY":s->final==1?"PS5-UFG 0.27 - RESULTS":"PS5-UFG 0.27 - LIVE",white);
     const char *mode=s->fg_bypass?"SOLO ORIGINALI":s->lsfg_live?"LSFG X2":"FG SINTETICO X2";
     ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,61,5,mode,green);
     if(s->elapsed>0){
@@ -87,6 +87,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     }else ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,108,5,"INVII/S N/D",white);
     if(!s->fg_bypass && s->lsfg_live)
         ufg_text(pixels,w,h,72,106,4,s->lsfg_gpu?"GPU BLIT":"CPU COPY",green);
+    if(s->source_pc)ufg_text(pixels,w,h,400,106,4,"CLIP PC",white);
     if(s->final==1 && s->generated && s->lsfg_live)
         ufg_text(pixels,w,h,72,150,4,"FROZEN GENERATED FRAME",blue);
     snprintf(line,sizeof(line),"ORIGINAL %" PRIu64 "   GENERATED %" PRIu64 "   SUBMITTED %" PRIu64,s->real,s->generated,s->real+s->generated);

@@ -9,7 +9,7 @@ app=$(cd "$2" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
 title=${app##*/}
-[[ $title =~ ^PPSA992(7[6-9]|8[0-9]|9[0-4])$ ]]
+[[ $title =~ ^PPSA992(7[6-9]|8[0-9]|9[0-5])$ ]]
 package="PS5-UFG-${title}.zip"
 [[ ! -e "$out/$package" ]]
 [[ ! -e "$out/PS5-UFG-corresponding-source.tar.gz" ]]
