@@ -11,3 +11,11 @@ The probe writes a fresh `PPSA99300-*.log` under `/data/ufg-lsfg` and flushes ea
 - A pass qualifies the process and endpoint prerequisites for a later broker frame-page and presentation test. Access to images from other titles remains open.
 
 Title ID `PPSA99300`, app version `01.000.032`. Hardware result pending.
+
+## PC checks
+
+Source revision `2fb7b8de2ec05fc0c7cb945f32f96e08147028bb`. The 50 Python tests passed on WSL. The packaged helper source, built as a host executable, inherited the designated datagram endpoint, sent the exact acknowledgement and exited with status zero. The WSL native stage built both signed containers using the pinned SDK and CRT, rebuilt and verified the runtime digest, inspected both containers, and verified their staged checksums. The native stage uses the existing runtime and container tooling without linking RADV.
+
+The private bundle passed archive integrity, executable-mode and version-bound installer checks. The PC ZIP in `build/v032-local/package` has SHA-256 `740a85212ccb8915079939b7924cd2b1ed8f1a7f2c4b208b5c8e05803d71f06f`. The separately retained corresponding-source archive has SHA-256 `292febdfd15284e45dc2901e10a25fa938c66569ed39b355c994ad6c7fe4441a`.
+
+[GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48167027611) passed on the same source revision. BFpilot transferred the new title and verified 28 file readbacks, including both executable modes, and six directory modes. The hardware result requires the owner's manual registration and launch. The PC collector can retrieve the diagnostic log on demand while BFpilot is available.
