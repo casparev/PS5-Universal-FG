@@ -187,3 +187,19 @@ authorized programmable image surface with that same capture behavior.
 If it includes them, reject this particular image surface/native-capture
 combination for separation; do not assume all ShellUI widgets behave alike.
 No console execution, native build or changes to Codex's branch.
+
+## Runtime clarification — owner report
+
+Owner confirmed PS5 Slim 13.60 Relapse with KStuff-ng, not kstuff-lite.
+Exact KStuff-ng release unspecified. This is a new configuration fact,
+not confirmation of DualSense Overlay compatibility. Upstream explicitly
+states its tested runtime is kstuff-lite. A separate KStuff-ng issue reports
+instability on 13.60, with mixed hardware reports; this does not establish
+an overlay-specific defect or predict this owner's result:
+https://github.com/EchoStretch/kstuff-ng/issues/37
+No runtime changes or automatic installation. Test 043-A0 remains BLOCKED
+until compatibility is confirmed. Cloud agent cannot reach the local PS5.
+If the renderer is already working in a supported configuration, the
+owner can compare its visible sprite states with a native recording as
+specified above. Otherwise seek maintainer compatibility confirmation.
+No hardware result claimed.
