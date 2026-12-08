@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 WIDTH, HEIGHT = 1920, 1080
+FRAME_BYTES = WIDTH * HEIGHT * 3 // 2
 SOURCE_WIDTH, SOURCE_HEIGHT = 2560, 1440
 X, Y, CELL = 1300, 106, 18
 KINDS = ("original", "lsfg", "synthetic")
@@ -11,7 +12,7 @@ KINDS = ("original", "lsfg", "synthetic")
 
 def decode_marker(frame):
     """Fixed full-screen 1440p -> 1080p scaling only; no speculative OCR."""
-    if len(frame) != WIDTH * HEIGHT * 3 // 2:
+    if len(frame) != FRAME_BYTES:
         return None
     bits = []
     for row in range(2):
@@ -47,7 +48,7 @@ class MarkerStats:
         self.records = []
         self.unreadable = 0
 
-    def add(self, sequence, frame, arrival_ns):
+    def add(self, sequence, frame, arrival_ns=None):
         marker = decode_marker(frame)
         if marker is None:
             self.unreadable += 1
@@ -65,7 +66,8 @@ class MarkerStats:
         backward = sum(b < a for a, b in zip(ids, ids[1:]))
         gaps = sum(max(0, b - a - 1) for a, b in zip(ids, ids[1:]))
         span = ((originals[-1]["arrival_ns"] - originals[0]["arrival_ns"]) / 1e9
-                if len(originals) >= 2 else 0)
+                if len(originals) >= 2 and all(r["arrival_ns"] is not None for r in originals)
+                else 0)
         return {
             "layout": "PPSA99290-v0.22-fullscreen",
             "decoded": len(records), "unreadable": self.unreadable,
@@ -77,6 +79,25 @@ class MarkerStats:
             "observed_original_advances_per_second": changes / span if span > 0 else None,
             "records": records,
         }
+
+
+def report_nv12(stream):
+    """Measure marker identity in a local decoded file without inventing timestamps."""
+    marker = MarkerStats()
+    complete = 0
+    while True:
+        frame = stream.read(FRAME_BYTES)
+        if len(frame) != FRAME_BYTES:
+            break
+        marker.add(complete, frame)
+        complete += 1
+    return {
+        "input_format": "nv12-1920x1080",
+        "transport_valid": complete > 0 and not frame,
+        "complete_wire_frames": complete,
+        "trailing_bytes": len(frame),
+        "source_marker": marker.report(),
+    }
 
 
 def compare_session(report, log_text, session):
@@ -155,15 +176,23 @@ def compare_feedback(capture_report, output_report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--report", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--source-log", type=Path)
     mode.add_argument("--output-report", type=Path)
+    mode.add_argument("--nv12", type=Path, help="local tightly packed 1920x1080 NV12 file")
     parser.add_argument("--session", type=int)
     args = parser.parse_args()
     if (args.source_log is None) != (args.session is None):
         parser.error("--source-log and --session must be supplied together")
+    if (args.report is None) == (args.nv12 is None):
+        parser.error("provide --report for comparison modes or use --nv12 alone")
     try:
+        if args.nv12:
+            with args.nv12.open("rb") as stream:
+                result = report_nv12(stream)
+            print(json.dumps(result, indent=2))
+            return 0 if result["transport_valid"] else 2
         report = json.loads(args.report.read_text(encoding="utf-8"))
         if args.output_report:
             result = compare_feedback(report, json.loads(args.output_report.read_text(encoding="utf-8")))

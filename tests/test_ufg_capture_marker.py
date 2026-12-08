@@ -1,6 +1,7 @@
+import io
 import unittest
 
-from tools.ufg_capture_marker import MarkerStats, compare_feedback, compare_session, decode_marker
+from tools.ufg_capture_marker import MarkerStats, compare_feedback, compare_session, decode_marker, report_nv12
 
 
 def fixture(frame_id, kind=0, black=16, white=235):
@@ -19,6 +20,21 @@ def fixture(frame_id, kind=0, black=16, white=235):
 
 
 class MarkerTests(unittest.TestCase):
+    def test_nv12_report_counts_frames_without_inventing_timing(self):
+        capture = fixture(11) + fixture(12)
+        result = report_nv12(io.BytesIO(capture))
+        self.assertTrue(result["transport_valid"])
+        self.assertEqual(result["complete_wire_frames"], 2)
+        self.assertEqual(result["source_marker"]["distinct_original_ids"], 2)
+        self.assertIsNone(result["source_marker"]["observed_original_advances_per_second"])
+        self.assertEqual(compare_feedback(result, report_nv12(io.BytesIO(fixture(100, kind=2))))
+                         ["feedback_marker_result"], "NO_MATCH_IN_SUPPLIED_FRAMES")
+
+        truncated = report_nv12(io.BytesIO(capture + b"incomplete"))
+        self.assertFalse(truncated["transport_valid"])
+        self.assertEqual(truncated["complete_wire_frames"], 2)
+        self.assertEqual(truncated["trailing_bytes"], 10)
+        self.assertFalse(report_nv12(io.BytesIO())["transport_valid"])
     def test_feedback_requires_matching_output_identity_and_readable_controls(self):
         def report(*frames):
             stats = MarkerStats()

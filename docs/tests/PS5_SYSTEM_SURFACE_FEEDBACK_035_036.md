@@ -19,6 +19,8 @@ python -m tools.ufg_capture_marker --report capture-markers.json --output-report
 
 Each JSON report uses `complete_wire_frames`, `transport_valid` and `source_marker.records`, with a `kind` and `frame_id` per readable marker. A matching output ID flags potential feedback for visual confirmation. With missing display tags, unidentified capture tags, invalid transport, or less than 95% readable frames on either side, the result stays insufficient. A clean comparison reports no match only in the supplied frames. It still requires synchronized visual review and a verified mapping of the marker region. Host fixtures cover matching, clean and inconclusive cases. The native source and surface are still awaiting a compatible authorized path.
 
+When using exported video, isolate the same interval on both sides and decode it to tightly packed 1920×1080 NV12, preserving the full marker geometry. Strip padding only after confirming the layout. Generate each input report with `python -m tools.ufg_capture_marker --nv12 capture.nv12 > capture-markers.json` and the same command for the display file. The importer keeps a zero-based frame index and flags an empty input or partial final frame. Raw NV12 has no timestamps. Retain the original clips and their presentation timestamps separately for alignment and cadence. Raw frame geometry must be verified before analysis because the format carries no dimension metadata.
+
 ## Critical question
 
 Can an image surface coexist with the independently rendering owned
