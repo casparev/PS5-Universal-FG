@@ -88,3 +88,14 @@ after supported decoding, with documented lifetime and timestamps, and
 excludes an independent overlay? Does any supported configuration
 preserve the native recording's overlay-exclusion behavior? An encoded
 viewer alone is not sufficient.
+
+## Upstream outreach — 2026-12-08
+
+Public technical question posted to DualSense Overlay maintainer:
+https://github.com/erickdavestech/ps5-dualsense-overlay/issues/2
+Requests a documented external image provider/persistent texture contract,
+including ownership, synchronization, visible cadence, cleanup and foreground
+input focus. No private repository, logs or proprietary files disclosed.
+Issue opened successfully; no maintainer response at creation. No new API
+or implementation established. Test 044 remains BLOCKED pending a supported
+interface. No additional native build or hardware result.
