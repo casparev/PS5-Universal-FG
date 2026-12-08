@@ -137,3 +137,53 @@ configuration is kstuff-lite, not verified Relapse. No extra hardware
 attempt should precede compatibility evidence. Prefer an upstream
 maintainer confirmation of supported use and lifecycle, or an already
 working supported configuration. Stop speculative builds here.
+
+## 043-A0 — existing image-only reference, before custom renderer work
+
+Second diagnostic commit f65b3ad0d1ac1d560fad157636a4d7b6159071ce:
+https://github.com/casparev/PS5-Universal-FG/actions/runs/48173578749
+CI completed successfully. No hardware evidence from this run.
+
+Prefer the narrower standalone DualSense Overlay v1.0.1 over the combined
+HUD release for an initial static/animated sprite comparison. Its renderer
+shows recognizable embedded controller artwork; ordinary input changes the
+sprite states. This provides a natural visual discriminator without adding
+a renderer, custom asset, privileged code or telemetry sampling.
+Release published 2026-10-04. Tag resolves to
+e1de419707860a8da01d3604b0b5632771159756.
+https://github.com/erickdavestech/ps5-dualsense-overlay/releases/tag/v1.0.1
+https://github.com/erickdavestech/ps5-dualsense-overlay/blob/e1de419707860a8da01d3604b0b5632771159756/README.md
+Published ELF SHA-256:
+3790c590088b275a8d803c7c46394af6c7e0d8ede2546c0507a05a246fbf9747.
+Cloud download failed due to DNS; this is release metadata, not an
+independently verified binary digest. No binary has been copied into UFG.
+
+Upstream tested CFI-2015 13.60 with kstuff-lite. Relapse is the owner's
+entry environment; the precise active homebrew runtime has not been
+confirmed. Do not equate firmware match with runtime match. No independent
+Relapse-specific compatibility report found. Do not change runtime or
+install a new enabler to satisfy this gate. If the owner already uses a
+compatible authorized setup, verify upstream provenance and binary locally
+and proceed only with a deliberate owner-controlled decision, preserving
+normal shutdown and avoiding all competing overlays. Otherwise BLOCKED.
+
+In a compatible existing configuration, observe the existing artwork
+over the owned foreground title with PBS and PrefBar inactive. With the
+original-only scene moving, vary an ordinary directional or stick input
+that visibly changes the artwork; record a short external TV clip and a
+native Create-button clip during the same interval. Confirm the artwork
+remained visible during recording. Do not use a system menu as the marker.
+On playback distinguish live overlay from recorded pixels. Determine:
+1. Artwork visible and changes while original producer runs.
+2. Same artwork present/absent in saved native gameplay clip.
+3. Normal controls and shutdown.
+If artwork is not visible on the owned title or runtime compatibility
+is uncertain, mark BLOCKED/INCONCLUSIVE. No repeat blind loads.
+This visual screen is prior to 043-A/D and does not use the machine-readable
+marker (fixed upstream artwork). No proof of 60 Hz updates, dynamic image
+upload, full-screen texture, live access or universal presentation.
+If native recording excludes the changing image sprites, prioritize an
+authorized programmable image surface with that same capture behavior.
+If it includes them, reject this particular image surface/native-capture
+combination for separation; do not assume all ShellUI widgets behave alike.
+No console execution, native build or changes to Codex's branch.
