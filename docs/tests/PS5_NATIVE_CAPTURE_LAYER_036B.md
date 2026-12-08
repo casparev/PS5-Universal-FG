@@ -11,16 +11,17 @@ The owner reported: "Confermo, nellla registrazione non appare prefbar".
 Combined with the earlier PBS screenshot and owner confirmation that
 PrefBar was visible on both TV and PBS, this establishes an observed
 difference in the two capture behaviors on the owner's environment.
+The owner subsequently explicitly confirmed that PrefBar remained active
+and visible on the TV throughout native recording. This rules against
+simple temporary overlay disappearance according to the owner's observation.
 The native clip itself was not supplied; exact title, recording mode,
-duration, and continuous PrefBar visibility during recording have not
-been independently checked. No clip hash or cadence measurement available.
+duration, and simultaneous visibility were not independently checked. No clip hash or cadence measurement available.
 Do not claim proof of the capture tap location, raw image access,
 live frame access, or exclusion of arbitrary future ImageBox surfaces.
 
 Verdict: positive preliminary separation lead for native recording;
-universal capture/present gate still PARTIAL. Next: verify continuous
-visibility of PrefBar on TV during native recording, if not already done;
-then investigate documented/authorized live capture interfaces with
+universal capture/present gate still PARTIAL. Continuous visibility has now been confirmed by the owner; do not repeat
+that question. Next: investigate documented/authorized live capture interfaces with
 matching exclusion behavior and image ownership/synchronization.
 Do not repeat PBS/PrefBar tests just to confirm the previous screenshot.
 
