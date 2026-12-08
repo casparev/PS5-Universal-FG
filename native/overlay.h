@@ -17,7 +17,7 @@ typedef struct {
 } UfgHud;
 
 static const uint8_t *ufg_glyph(char c){
-    static const char keys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:/ ";
+    static const char keys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:/+ ";
     static const uint8_t glyph[][7]={
         {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},
         {30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},
@@ -32,7 +32,7 @@ static const uint8_t *ufg_glyph(char c){
         {30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},
         {14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},
         {14,17,17,15,1,1,14},{0,0,0,0,0,12,12},{0,0,0,31,0,0,0},
-        {0,12,12,0,12,12,0},{1,1,2,4,8,16,16},{0,0,0,0,0,0,0}
+        {0,12,12,0,12,12,0},{1,1,2,4,8,16,16},{0,4,4,31,4,4,0},{0,0,0,0,0,0,0}
     };
     const char *p=strchr(keys,c);
     return glyph[p && c ? (size_t)(p-keys) : sizeof(keys)-2];
@@ -67,7 +67,7 @@ static double ufg_p95(const double *v,unsigned n){
     return sorted[(n*95+99)/100-1];
 }
 enum { UFG_HUD_X=48,UFG_HUD_Y=48,UFG_HUD_WIDTH=2200,UFG_HUD_HEIGHT=440 };
-enum { UFG_FRAME_MARKER_X=1300,UFG_FRAME_MARKER_Y=106,UFG_FRAME_CELL=18 };
+enum { UFG_FRAME_MARKER_X=1300,UFG_FRAME_MARKER_Y=248,UFG_FRAME_CELL=18 };
 typedef enum { UFG_FRAME_ORIGINAL,UFG_FRAME_LSFG,UFG_FRAME_SYNTHETIC } UfgFrameKind;
 static void ufg_frame_marker(uint32_t *pixels,unsigned w,unsigned h,uint64_t id,UfgFrameKind kind){
     const uint32_t levels[]={0xff000000,0xffffffff};
@@ -91,20 +91,20 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
     ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.22 - READY":s->final==1?"PS5-UFG 0.22 - RESULTS":"PS5-UFG 0.22 - LIVE",white);
-    const char *backend="SYNTHETIC FG X2 / LSFG OFF";
-    if(s->fg_bypass)backend="FG OFF / ORIGINAL FRAMES ONLY";
-    else if(s->lsfg_live){
-        if(s->final==1)backend=s->lsfg_gpu?"LSFG X2 / FROZEN GENERATED / GPU BLIT":"LSFG X2 / FROZEN GENERATED / CPU COPY";
-        else backend=s->lsfg_gpu?"LSFG X2 / LIVE / GPU BLIT":"LSFG X2 / LIVE / CPU COPY";
-    }
-    ufg_text(pixels,w,h,72,106,4,backend,green);
-    if(!s->final)
-        ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,61,5,s->fg_bypass?"FG OFF":"FG ON",green);
-    if(s->elapsed>0)
-        snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",
-                 ufg_rate(s->real,s->elapsed),ufg_rate(s->generated,s->elapsed),ufg_rate(s->real+s->generated,s->elapsed));
-    else snprintf(line,sizeof(line),"ORIGINAL SUB/S N/A   FG SUB/S N/A   TOTAL N/A");
-    ufg_text(pixels,w,h,72,150,4,line,blue);
+    const char *mode=s->fg_bypass?"SOLO ORIGINALI":s->lsfg_live?"LSFG X2":"FG SINTETICO X2";
+    ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,61,5,mode,green);
+    if(s->elapsed>0){
+        const double original_rate=ufg_rate(s->real,s->elapsed);
+        const double generated_rate=ufg_rate(s->generated,s->elapsed);
+        snprintf(line,sizeof(line),"%.1f FRAME INVIATI/S",original_rate+generated_rate);
+        ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,108,5,line,white);
+        snprintf(line,sizeof(line),"%.1f ORIGINALI + %.1f GENERATI",original_rate,generated_rate);
+        ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,157,4,line,blue);
+    }else ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,108,5,"INVII/S N/D",white);
+    if(!s->fg_bypass && s->lsfg_live)
+        ufg_text(pixels,w,h,72,106,4,s->lsfg_gpu?"GPU BLIT":"CPU COPY",green);
+    if(s->final==1 && s->generated && s->lsfg_live)
+        ufg_text(pixels,w,h,72,150,4,"FROZEN GENERATED FRAME",blue);
     snprintf(line,sizeof(line),"ORIGINAL %" PRIu64 "   GENERATED %" PRIu64 "   SUBMITTED %" PRIu64,s->real,s->generated,s->real+s->generated);
     ufg_text(pixels,w,h,72,194,4,line,white);
     snprintf(line,sizeof(line),"SOURCE %uX%u   FG %uX%u   SWAP %uX%u",w,h,w,h,w,h);
