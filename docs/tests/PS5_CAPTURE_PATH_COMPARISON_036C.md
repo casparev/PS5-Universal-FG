@@ -27,6 +27,14 @@ The PC copy of `PPSA99290` v0.22 verified against ZIP SHA-256 `cc5c62bfc46479ba6
 
 The current decoder assumes a tightly packed 1920×1080 NV12 frame with uncropped scaling from the 2560×1440 v0.22 layout. The existing reporter times arrivals, so a saved file needs decoded presentation timestamps for cadence. Use the actual video geometry before applying the marker thresholds. If a normal export of the existing clip becomes available, inspect codec, dimensions and PTS offline. Run marker correlation only if the clip contains the v0.22 marker and has a matching completed originals-only log. Do not infer this from the known local source log alone.
 
+## Live frame interface identified
+
+**Remote Play with chiaki-ng gives the PC access to decoded live images.** The client passes compressed video samples to its FFmpeg decoder. `chiaki_ffmpeg_decoder_pull_frame` returns a `ChiakiFfmpegFrame` with an `AVFrame`, presentation time and duration. UFG could consume those frames before the client draws them and present the processed sequence in a separate PC window or through the PC's HDMI output. This topology excludes the PC's output from the PS5-origin Remote Play input. Frame timestamps describe the decoded stream. Unique console originals, PrefBar inclusion, latency and Remote Play availability on the owner's setup still need measurement. [Client integration](https://github.com/chiaki-ng/chiaki-ng/blob/main/gui/src/streamsession.cpp) · [Decoder interface](https://github.com/chiaki-ng/chiaki-ng/blob/main/lib/include/chiaki/ffmpegdecoder.h) · [DXGI presentation](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dxgi-flip-model)
+
+The minimum PC qualification uses a normally paired Remote Play session with an owned, capture-permitted marker producer. For at least 20 seconds, collect decoded timing, arrival timing and visible source IDs. Then display original-only frames in an owned PC window with a distinct marker, and check its absence from incoming frames before attempting interpolation. Test 024 already verifies numbered delivery inside an owned Windows surface. The actual console stream and display output need their own evidence. [Test 024](PS5_WINDOW_PRESENT_024.md)
+
+**PS5-native path remains blocked.** MihawkOS documents a cooperative GPU broker that displays images from its own clients through the broker owner's VideoOut. This is relevant evidence for two cooperating producers within one stack. Its published test scope does not establish access to a separately launched PS5 game's images or a simultaneous independent surface on that game's display. Leave the native presentation gate open. [MihawkOS graphics broker](https://github.com/mihawk-99/PS5_MihawkOS/blob/main/docs/GRAPHICS_PROCESS_BROKER.md)
+
 ## Pinned references
 
 | Path | Context / data | Evidence |
