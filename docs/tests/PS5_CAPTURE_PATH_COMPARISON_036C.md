@@ -49,6 +49,12 @@ The host analyzer accepts `python -m tools.ufg_capture_marker --broker-page page
 
 A read-only check of the previous PBS viewer endpoint returned a refused connection, and the owner confirmed that the payload was inactive. There are also no broker snapshots from the owner's console yet. All 50 Python tests passed on WSL. The broker host fixtures verify the evidence adapter only.
 
+### Native probe reuse decision
+
+The pinned PS5_Vulkan checkout provides the broker client build recipe and a standalone host transport test. It does not contain a standalone native owner-and-producer sample for the shared frame page. MihawkOS revision `d95a9e7a224e0ea1bd75070cecbcf6b751a56491` contains a synthetic broker probe, a Vulkan image readback probe and a separate Windows composition probe. The server probe depends on the MihawkOS launch and display code, Wine process I/O and its memory guard. The Vulkan probe checks its own GPU pixels. These sources document useful oracles, but they are not a ready owner/client test under the existing UFG title and permissions. [Server probe](https://github.com/mihawk-99/PS5_MihawkOS/blob/d95a9e7a224e0ea1bd75070cecbcf6b751a56491/native/proton_gpu_server_probe.cpp) · [Vulkan readback probe](https://github.com/mihawk-99/PS5_MihawkOS/blob/d95a9e7a224e0ea1bd75070cecbcf6b751a56491/native/proton_gpu_vulkan_probe.c)
+
+The minimal eligible cooperative test needs a documented way to start a producer owned by the test and give it the broker endpoint within the same title lifecycle, using the existing permissions and resource budget. Once available, the producer publishes marked BGRA frames. The owner saves a stable page snapshot, passes an original through to its own presenter with an output-only marker, and observes its VideoOut argument. Compare page sequence, the source marker and the independently observed output marker. Stop the producer and verify that the owner releases the endpoint. This proves cooperative in-title acquisition and present. It leaves access to separately launched titles and simultaneous presentation outside the owner unresolved. No suitable native launch setup was established by this review.
+
 ## Pinned references
 
 | Path | Context / data | Evidence |
