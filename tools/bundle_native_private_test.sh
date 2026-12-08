@@ -70,6 +70,9 @@ cp "$upstream/PS5_PayloadSDK/platform/src/regex/COPYRIGHT.musl" "$app/licenses/m
 cp "$upstream/PS5_PayloadSDK/platform/src/dlmalloc/SOURCE" "$app/licenses/dlmalloc.txt"
 tar -xOf "$source/zlib-1.3.1.tar.gz" zlib-1.3.1/README > "$app/licenses/zlib-1.3.1.txt"
 cp "$root/docs/NATIVE_PRIVATE_TEST.md" "$app/README.txt"
+if [[ $title == PPSA99288 ]]; then
+    cp "$root/docs/tests/PS5_FRAME_TRACE_025.md" "$app/FRAME_TRACE_TEST.md"
+fi
 cp "$app/BUILD_PROVENANCE.txt" "$source/"
 cp "$app/README.txt" "$source/"
 cp -r "$app/licenses" "$source/"

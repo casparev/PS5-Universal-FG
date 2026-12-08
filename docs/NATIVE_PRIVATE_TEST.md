@@ -1,4 +1,8 @@
-# PS5-UFG Sequence — private owner test (v0.9)
+# PS5-UFG — private owner tests
+
+For PS5-UFG Frame Trace v0.20 (PPSA99288), use [Test 025](tests/PS5_FRAME_TRACE_025.md) and the two-file owner handoff below. The private Frame Trace ZIP includes the protocol as `FRAME_TRACE_TEST.md`.
+
+## PS5-UFG Sequence (v0.9)
 
 This diagnostic is for the repository owner on their own PS5 Slim 13.60 with Relapse and ShadowMountPlus. Not a public release. The application tests 120 consecutive synthetic 2560x1440 midpoint dispatches and attempts 240 alternating original/generated FIFO presents at a 59.94–60 Hz display mode. It does NOT implement LSFG, commercial-game frame capture, or demonstrate measured 60 FPS scanout. CPU verification and copies can reduce throughput. Notification and klog report submission success only. No game patch, memory reservation change, commercial-game resolution change or loader payload.
 
