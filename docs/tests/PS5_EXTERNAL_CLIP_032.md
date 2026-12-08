@@ -21,3 +21,11 @@ The manager repeatedly logged `Device busy` while preparing the previous title, 
 ## Recovery
 
 After the owner restarted the PS5, ShadowMountPlus returned HTTP 200 and `installed=true` for PPSA99295 version 01.000.027. The app launched from the same verified files. The agent recovered the READY image and log `PPSA99295-1796746885-0.log` (snapshot SHA-256 `aaa4a7a60a4d9181b160359a857015d440d13b57c4ae3617ce809f3838df58a6`). Both source hashes matched. The first completed DUSK segments yielded 59.342 observed flips/s with LSFG and 29.982 with originals only, with no internal observation gaps. CLIP PC playback verification is pending in this snapshot.
+
+## Completed CLIP PC comparison
+
+The agent recovered the finished DUSK log (SHA-256 `630281db8d5ce04917ebc176eb1146f44b418604c9e9e4f310b0df6e37129cc0`) and a second 19-segment run, `PPSA99295-1796747213-0.log` (SHA-256 `d80e6a7338b1096fd8a6adc9205a97aa6d63b7ce9a83374b762db307f554ecb2`).
+
+CLIP PC ran for nine segments. Its two longest LSFG segments measured 59.940 and 59.958 observed flips/s, and its two longest originals-only segments measured 30.092 and 30.147. VideoOut observed 1,804 of 1,822 clip submissions, including 628 generated frames. All 18 unobserved IDs were at the ends of segments. All 9,603 status queries succeeded. The 637 LSFG captures matched generated submission IDs, and all nine sampled LSFG outputs beat the repeat baseline. The dedicated image copy averaged about 0.053 ms.
+
+This verifies the continuous preloaded PC clip path with the existing scene switch and FG toggle. The saved final RESULTS image is NIGHT. The clip result comes from the console log.
