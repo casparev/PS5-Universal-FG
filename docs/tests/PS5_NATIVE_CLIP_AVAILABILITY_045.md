@@ -38,3 +38,21 @@ Avoid further tests on this path if growth is absent or access blocked.
 Nine local synthetic unit tests passed (isolated module, not full suite);
 CI and hardware remain unverified at commit time. No console access from
 cloud. Test 044 programmable independent present remains blocked.
+
+## 045-iPhone owner evidence — 2026-12-08
+
+Received and inspected owner JSON `UFG045_20261208_234748_839809.json`.
+SHA-256 computed from actual supplied bytes:
+`157704fcf88c9362044aa5eb2bb1c13086bd71bceedc53ddb77fe6e1ee15306b`.
+34 samples: 4 baseline (0.000–3.089 s), 20 recording
+(13.624–33.099 s), 10 after-stop (41.728–50.959 s).
+All files maps empty, no reported request errors; observed request durations
+14–22 ms. User-confirmed phase boundaries; gaps unobserved.
+Result NO_NEW_FILE_OBSERVED; inconclusive as no positive saved-file control.
+Report omits selected directory, so cannot establish exact monitored path.
+Before repeating, verify the saved clip exists in Media Gallery and identify
+its ordinary authorized accessible folder with a positive control. No
+hidden temporary files, broader permissions, or new native build.
+No live capture or decodability conclusion. No private raw report committed.
+Earlier upstream issue was withdrawn and closed at owner's request;
+no further outreach.
