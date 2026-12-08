@@ -1,7 +1,8 @@
-"""Decode the existing v0.22 owned-title marker from 1080p NV12 luma."""
+"""Decode the v0.22 owned-title marker from 1080p NV12 and BGRA images."""
 import argparse
 import json
 import math
+import struct
 from pathlib import Path
 
 WIDTH, HEIGHT = 1920, 1080
@@ -9,19 +10,33 @@ FRAME_BYTES = WIDTH * HEIGHT * 3 // 2
 SOURCE_WIDTH, SOURCE_HEIGHT = 2560, 1440
 X, Y, CELL = 1300, 106, 18
 KINDS = ("original", "lsfg", "synthetic")
+BROKER_HEADER_BYTES = 16384
+BROKER_PAGE_BYTES = 8323072
+BROKER_MAGIC = 0x50574652
+BROKER_HEADER = struct.Struct("<IIIIIiiIQ")
 
 
-def decode_marker(frame):
+def decode_marker(frame, *, bgra_stride=None):
     """Fixed full-screen 1440p -> 1080p scaling only; no speculative OCR."""
-    if len(frame) != FRAME_BYTES:
+    if bgra_stride is None and len(frame) != FRAME_BYTES:
         return None
+    if bgra_stride is not None and (bgra_stride < WIDTH * 4 or len(frame) < HEIGHT * bgra_stride):
+        return None
+
+    def luma(x, y):
+        if bgra_stride is None:
+            return frame[y * WIDTH + x]
+        index = y * bgra_stride + 4 * x
+        blue, green, red = frame[index:index + 3]
+        return (19 * blue + 183 * green + 54 * red) // 256
+
     bits = []
     for row in range(2):
         cells = []
         for col in range(35):
             x = int((X + (col + 0.5) * CELL) * WIDTH / SOURCE_WIDTH)
             y = int((Y + (row + 0.5) * CELL) * HEIGHT / SOURCE_HEIGHT)
-            patch = [frame[(y + dy) * WIDTH + x + dx]
+            patch = [luma(x + dx, y + dy)
                      for dy in (-2, 0, 2) for dx in (-2, 0, 2)]
             cells.append((min(patch), max(patch)))
         black, white = cells[:2]
@@ -49,8 +64,8 @@ class MarkerStats:
         self.records = []
         self.unreadable = 0
 
-    def add(self, sequence, frame, arrival_ns=None):
-        marker = decode_marker(frame)
+    def add(self, sequence, frame, arrival_ns=None, *, bgra_stride=None):
+        marker = decode_marker(frame, bgra_stride=bgra_stride)
         if marker is None:
             self.unreadable += 1
         else:
@@ -99,6 +114,36 @@ def report_nv12(stream):
         "trailing_bytes": len(frame),
         "source_marker": marker.report(),
     }
+
+
+def report_broker_pages(pages):
+    """Analyze snapshots copied by the broker owner after its sequence check."""
+    marker = MarkerStats()
+    metadata = []
+    for index, page in enumerate(pages):
+        if len(page) != BROKER_PAGE_BYTES:
+            raise ValueError(f"broker page {index}: unexpected snapshot size")
+        magic, sequence, width, height, stride, _, _, frames, time_ns = BROKER_HEADER.unpack_from(page)
+        if magic != BROKER_MAGIC or sequence & 1:
+            raise ValueError(f"broker page {index}: invalid header or unfinished publication")
+        if ((width, height) != (WIDTH, HEIGHT) or stride < width * 4
+                or BROKER_HEADER_BYTES + stride * height > len(page)):
+            raise ValueError(f"broker page {index}: unsupported full-frame BGRA geometry")
+        marker.add(index, memoryview(page)[BROKER_HEADER_BYTES:], bgra_stride=stride)
+        metadata.append({"sequence": sequence, "frames": frames, "time_ns": time_ns})
+    return {
+        "input_format": "ps5-gpu-broker-bgra-snapshot",
+        "transport_valid": bool(metadata),
+        "complete_wire_frames": len(metadata),
+        "broker_page_metadata": metadata,
+        "source_marker": marker.report(),
+    }
+
+
+def read_broker_pages(paths):
+    for path in paths:
+        with path.open("rb") as stream:
+            yield stream.read(BROKER_PAGE_BYTES + 1)
 
 
 def attach_clip_timestamps(report, probe):
@@ -210,16 +255,21 @@ def main():
     mode.add_argument("--source-log", type=Path)
     mode.add_argument("--output-report", type=Path)
     mode.add_argument("--nv12", type=Path, help="local tightly packed 1920x1080 NV12 file")
+    mode.add_argument("--broker-page", type=Path, nargs="+", help="local BGRA snapshots copied by the broker owner")
     parser.add_argument("--ffprobe-frames", type=Path, help="per-frame timestamp JSON for the same clip")
     parser.add_argument("--session", type=int)
     args = parser.parse_args()
     if (args.source_log is None) != (args.session is None):
         parser.error("--source-log and --session must be supplied together")
-    if (args.report is None) == (args.nv12 is None):
-        parser.error("provide --report for comparison modes or use --nv12 alone")
+    if (args.report is None) == (args.nv12 is None and args.broker_page is None):
+        parser.error("provide --report for comparison modes or use --nv12 or --broker-page")
     if args.ffprobe_frames and not args.nv12:
         parser.error("--ffprobe-frames requires --nv12")
     try:
+        if args.broker_page:
+            result = report_broker_pages(read_broker_pages(args.broker_page))
+            print(json.dumps(result, indent=2))
+            return 0
         if args.nv12:
             with args.nv12.open("rb") as stream:
                 result = report_nv12(stream)

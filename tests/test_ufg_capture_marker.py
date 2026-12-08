@@ -2,7 +2,8 @@ import io
 import unittest
 
 from tools.ufg_capture_marker import (
-    MarkerStats, attach_clip_timestamps, compare_feedback, compare_session, decode_marker, report_nv12,
+    BROKER_HEADER, BROKER_HEADER_BYTES, BROKER_MAGIC, BROKER_PAGE_BYTES, MarkerStats,
+    attach_clip_timestamps, compare_feedback, compare_session, decode_marker, report_broker_pages, report_nv12,
 )
 
 
@@ -22,6 +23,31 @@ def fixture(frame_id, kind=0, black=16, white=235):
 
 
 class MarkerTests(unittest.TestCase):
+    def test_broker_snapshot_decodes_padded_bgra_and_rejects_unfinished_pages(self):
+        stride = 1920 * 4 + 4
+        pixels = fixture(0xBEEF000000000001, kind=2)
+        page = bytearray(BROKER_PAGE_BYTES)
+        BROKER_HEADER.pack_into(page, 0, BROKER_MAGIC, 2, 1920, 1080, stride, 0, 0, 7, 1200)
+        for y in range(1080):
+            row = pixels[y * 1920:(y + 1) * 1920]
+            start = BROKER_HEADER_BYTES + y * stride
+            for channel in range(3):
+                page[start + channel:start + 1920 * 4:4] = row
+
+        result = report_broker_pages([page])
+        self.assertEqual(result["broker_page_metadata"], [{"sequence": 2, "frames": 7, "time_ns": 1200}])
+        record, = result["source_marker"]["records"]
+        self.assertEqual((record["frame_id"], record["kind"]), (0xBEEF000000000001, "synthetic"))
+        self.assertIsNone(record["arrival_ns"])
+        with self.assertRaises(ValueError):
+            report_broker_pages([page[:-1]])
+        BROKER_HEADER.pack_into(page, 0, BROKER_MAGIC, 3, 1920, 1080, stride, 0, 0, 7, 1200)
+        with self.assertRaisesRegex(ValueError, "unfinished"):
+            report_broker_pages([page])
+        BROKER_HEADER.pack_into(page, 0, BROKER_MAGIC, 4, 1920, 1080, stride * 2, 0, 0, 8, 1300)
+        with self.assertRaisesRegex(ValueError, "geometry"):
+            report_broker_pages([page])
+
     def test_clip_timestamps_keep_the_index_of_unreadable_frames(self):
         frames = fixture(11) + bytes(len(fixture(1))) + fixture(11) + fixture(12)
         report = report_nv12(io.BytesIO(frames))

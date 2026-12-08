@@ -43,6 +43,12 @@ Reviewed the local checkout of PS5_Vulkan at the project's existing pin `7f492b4
 
 The upstream ASan/UBSan host check passed in WSL for descriptor transfer, signaling and truncation cleanup. It does not exercise console GPU images, presentation or timing. A scoped cooperative hardware experiment could use a consenting producer's advancing marker in the frame page and a separate output marker visible through the owner's presenter. It would establish ownership and source-to-output ordering inside the broker. The universal gate remains blocked pending access to images and a presentation surface outside that cooperating stack. No native build or hardware test was started for this review.
 
+### Cooperative host evidence adapter
+
+The host analyzer accepts `python -m tools.ufg_capture_marker --broker-page page-001.bin page-002.bin`. It reads complete, stable snapshot files exported by the broker owner after its existing sequence check. It validates the pinned `PwFramePage` header, full-frame dimensions and row stride, rejects an odd sequence or truncated page, and decodes marker pixels directly from BGRA. The report retains the page sequence, frame counter and producer time without treating them as receiver arrival or display timing. An even sequence in a file cannot prove that a live exporter copied the page consistently. Host fixtures cover padded rows, exact marker identity, unfinished publication and invalid layout. [Pinned page definition](https://github.com/mihawk-99/PS5_Vulkan/blob/7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc/tooling/gpu-broker/frame_page.h)
+
+A read-only check of the previous PBS viewer endpoint returned a refused connection, and the owner confirmed that the payload was inactive. There are also no broker snapshots from the owner's console yet. All 50 Python tests passed on WSL. The broker host fixtures verify the evidence adapter only.
+
 ## Pinned references
 
 | Path | Context / data | Evidence |

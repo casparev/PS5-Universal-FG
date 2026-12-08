@@ -19,6 +19,8 @@ The host marker comparer checks whether a dedicated UFG output ID reappears in c
 
 **Native broker finding.** The pinned PS5_Vulkan broker exposes a shared BGRA frame page for cooperating clients. Its owner controls VideoOut and the broker holds work when the owner goes away from the foreground. The upstream transport check passed on WSL. This qualifies a scoped cooperative prototype. Capture and presentation beside an independently running PS5 title remain open. [Broker contract and limits](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#native-cooperative-broker-contract)
 
+The host analyzer now reads stable BGRA broker snapshots and reports markers with page metadata. The previous PBS viewer endpoint refused a read-only connection. No live stream or console broker snapshot was available. [Host evidence adapter](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#cooperative-host-evidence-adapter)
+
 **Live PC candidate.** chiaki-ng exposes decoded Remote Play frames to the PC before drawing. An owned PC output is physically outside that PS5-origin source. A normally paired session and decoded marker test are pending. [Live interface review](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#live-frame-interface-identified)
 
 - The coding agent transfers each verified test package from the shared PC to the owner's PS5 over BFpilot and verifies readback and permissions. Keep the package on the PC. The owner controls ShadowMountPlus registration, manual launch and hands-on testing.
