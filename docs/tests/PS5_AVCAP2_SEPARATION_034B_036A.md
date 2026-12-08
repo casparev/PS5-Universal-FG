@@ -28,6 +28,30 @@ scanout. Playback buffer is not end-to-end latency. Concurrent PBS/PrefBar
 was observed, not a long-duration stability or resource benchmark.
 No controlled ImageBox test was performed. No LSFG with PBS.
 
+## Runtime logs recovered in read-only mode
+
+BFpilot recovered the existing `/data/pbs/inject.txt` and `/data/pscapture.log` without running either application. The raw files remain on the PC under `build/capture-research/evidence`.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| PBS `inject.txt` | 62,520 | `3eef1708bd05da4444f09512e7819b28012680214d092c0b2a6da8bd99779428` |
+| PSCapture `pscapture.log` | 552 | `5f0f0cbaa66c64e5cfe6badce7bb8b6e7904cccc3d8d934047a8c38191acc3f3` |
+
+PSCapture recorded six starts and six failed module checks. This corroborates the initialization failure. PBS recorded eight 2560×1440 capture attempts with an H.264 path and a metrics summary for each.
+
+| PBS attempt | Measured seconds | Logged FPS | Logged Mbps | Reads in final summary |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 105.108 | 58.740 | 5.807 | 6,174 |
+| 2 | 26.501 | 55.017 | 28.949 | 1,458 |
+| 3 | 147.677 | 59.075 | 5.611 | 8,724 |
+| 4 | 69.518 | 58.071 | 11.676 | 4,037 |
+| 5 | 208.630 | 59.330 | 5.484 | 12,378 |
+| 6 | 658.989 | 59.749 | 8.409 | 39,374 |
+| 7 | 717.831 | 59.766 | 5.045 | 42,902 |
+| 8 | 4.363 | 31.171 | 1.627 | 136 |
+
+In the pinned source, the FPS summary divides the internal capture frame count by the measured elapsed time. The longest attempts substantiate sustained compressed capture according to the application log. They do not measure identity or order of source frames, successful delivery to the viewer, or HDMI scanout. BFpilot reported that the logged `/data/pbs/h264.stream` path was absent at retrieval. There is no matching media for the offline marker analyzer, no proof these exact attempts correspond to the earlier screenshots, and no loaded binary digest in the retrieved evidence. PBS remains a compressed observation reference. The native separation gate still needs side-by-side evidence for the actual UFG surface. [Pinned metrics implementation](https://github.com/seregonwar/PBS-Payload/blob/b45ad67da864476f1c58b4a4f543e7932ea827a5/payload/src/platform/ps5/main.c)
+
 ## Source findings (pinned, read-only)
 
 PBS-Payload v0.4.0-beta.11 tag resolves to
