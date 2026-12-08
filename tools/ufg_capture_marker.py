@@ -1,0 +1,141 @@
+"""Decode the existing v0.22 owned-title marker from 1080p NV12 luma."""
+import argparse
+import json
+from pathlib import Path
+
+WIDTH, HEIGHT = 1920, 1080
+SOURCE_WIDTH, SOURCE_HEIGHT = 2560, 1440
+X, Y, CELL = 1300, 106, 18
+KINDS = ("original", "lsfg", "synthetic")
+
+
+def decode_marker(frame):
+    """Fixed full-screen 1440p -> 1080p scaling only; no speculative OCR."""
+    if len(frame) != WIDTH * HEIGHT * 3 // 2:
+        return None
+    bits = []
+    for row in range(2):
+        cells = []
+        for col in range(35):
+            x = int((X + (col + 0.5) * CELL) * WIDTH / SOURCE_WIDTH)
+            y = int((Y + (row + 0.5) * CELL) * HEIGHT / SOURCE_HEIGHT)
+            patch = [frame[(y + dy) * WIDTH + x + dx]
+                     for dy in (-2, 0, 2) for dx in (-2, 0, 2)]
+            cells.append((min(patch), max(patch)))
+        black, white = cells[:2]
+        if black[1] > 55 or white[0] < 195 or white[0] - black[1] < 140:
+            return None
+        row_bits = []
+        for low, high in cells:
+            if high <= black[1] + 30:
+                row_bits.append(0)
+            elif low >= white[0] - 30:
+                row_bits.append(1)
+            else:
+                return None
+        bits.append(row_bits)
+    kind = bits[0][2] | bits[1][2] << 1
+    frame_id = sum(bit << (row * 32 + col)
+                   for row in range(2) for col, bit in enumerate(bits[row][3:]))
+    if kind >= len(KINDS) or frame_id == 0:
+        return None
+    return frame_id, KINDS[kind]
+
+
+class MarkerStats:
+    def __init__(self):
+        self.records = []
+        self.unreadable = 0
+
+    def add(self, sequence, frame, arrival_ns):
+        marker = decode_marker(frame)
+        if marker is None:
+            self.unreadable += 1
+        else:
+            frame_id, kind = marker
+            self.records.append({"wire_sequence": sequence, "frame_id": frame_id,
+                                 "kind": kind, "arrival_ns": arrival_ns})
+
+    def report(self):
+        records = self.records
+        originals = [r for r in records if r["kind"] == "original"]
+        ids = [r["frame_id"] for r in originals]
+        changes = sum(b > a for a, b in zip(ids, ids[1:]))
+        repeated = sum(b == a for a, b in zip(ids, ids[1:]))
+        backward = sum(b < a for a, b in zip(ids, ids[1:]))
+        gaps = sum(max(0, b - a - 1) for a, b in zip(ids, ids[1:]))
+        span = ((originals[-1]["arrival_ns"] - originals[0]["arrival_ns"]) / 1e9
+                if len(originals) >= 2 else 0)
+        return {
+            "layout": "PPSA99290-v0.22-fullscreen",
+            "decoded": len(records), "unreadable": self.unreadable,
+            "nonoriginal": len(records) - len(originals),
+            "distinct_original_ids": len(set(ids)),
+            "adjacent_original_repeats": repeated,
+            "backward_original_ids": backward,
+            "forward_original_id_gaps": gaps,
+            "observed_original_advances_per_second": changes / span if span > 0 else None,
+            "records": records,
+        }
+
+
+def compare_session(report, log_text, session):
+    """Correlate captured IDs with one completed originals-only source segment."""
+    marker = report.get("source_marker", {})
+    if not isinstance(marker, dict):
+        raise ValueError("missing marker report")
+    records = marker.get("records", [])
+    matches = []
+    for line in log_text.splitlines():
+        if not line.startswith("UFG_CONTINUOUS_STOP "):
+            continue
+        fields = dict(part.split("=", 1) for part in line.split()[1:] if "=" in part)
+        if fields.get("session") == str(session):
+            matches.append(fields)
+    if len(matches) != 1:
+        raise ValueError("expected exactly one matching completed session")
+    fields = matches[0]
+    if fields.get("frame_order") != "O" or int(fields["generated"]) != 0:
+        raise ValueError("source segment must be originals-only")
+    first, last = int(fields["frame_id_first"]), int(fields["frame_id_last"])
+    if first < 1 or last < first or last - first + 1 != int(fields["real"]):
+        raise ValueError("inconsistent source frame range")
+    ids = [r["frame_id"] for r in records if r["kind"] == "original"]
+    inside = [i for i in ids if first <= i <= last]
+    distinct = sorted(set(inside))
+    total_wire = report.get("complete_wire_frames", 0)
+    coverage = len(records) / total_wire if total_wire else 0
+    consistent = (bool(report.get("transport_valid")) and len(distinct) >= 2
+                  and len(inside) == len(records) and len(records) <= total_wire
+                  and marker.get("backward_original_ids") == 0)
+    return {
+        "source_session": session, "source_first_id": first, "source_last_id": last,
+        "decoded_fraction": coverage,
+        "outside_or_nonoriginal": len(records) - len(inside),
+        "distinct_matching_source_ids": len(distinct),
+        "missing_within_observed_range": (distinct[-1] - distinct[0] + 1 - len(distinct)
+                                          if distinct else None),
+        "observed_original_advances_per_second": marker.get("observed_original_advances_per_second"),
+        "id_correlation": "CONSISTENT" if consistent else "INSUFFICIENT_OR_INCONSISTENT",
+        "hardware_capture_gate": "REQUIRES_VISUAL_AND_CADENCE_REVIEW",
+        "hdmi_scanout": "N/A",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--source-log", required=True, type=Path)
+    parser.add_argument("--session", required=True, type=int)
+    args = parser.parse_args()
+    try:
+        result = compare_session(json.loads(args.report.read_text(encoding="utf-8")),
+                                 args.source_log.read_text(encoding="utf-8"), args.session)
+    except (OSError, ValueError, KeyError) as exc:
+        parser.exit(2, str(exc) + "\n")
+    print(json.dumps(result, indent=2))
+    return 0 if result["id_correlation"] == "CONSISTENT" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

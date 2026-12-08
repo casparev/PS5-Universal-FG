@@ -8,6 +8,8 @@ import struct
 import time
 from pathlib import Path
 
+from .ufg_capture_marker import MarkerStats
+
 WIDTH, HEIGHT = 1920, 1080
 FRAME_BYTES = WIDTH * HEIGHT * 3 // 2
 HEADER = struct.Struct("<4sII")
@@ -105,8 +107,9 @@ class CaptureStats:
         }
 
 
-def probe(connection, seconds, max_frames, sample_dir=None):
+def probe(connection, seconds, max_frames, sample_dir=None, marker_v022=False):
     stats = CaptureStats()
+    marker = MarkerStats() if marker_v022 else None
     first_sample = last_sample = None
     deadline = time.monotonic() + seconds
     reason, error = "frame_limit", None
@@ -115,6 +118,8 @@ def probe(connection, seconds, max_frames, sample_dir=None):
             sequence, payload = read_frame(connection, deadline)
             arrival = time.monotonic_ns()
             digest = stats.add(sequence, payload, arrival)
+            if marker is not None:
+                marker.add(sequence, payload, arrival)
             if sample_dir is not None:
                 last_sample = (sequence, digest, payload)
                 if first_sample is None:
@@ -134,6 +139,8 @@ def probe(connection, seconds, max_frames, sample_dir=None):
         "hardware_capture_gate": "UNASSESSED",
         "samples": [],
     })
+    if marker is not None:
+        report["source_marker"] = marker.report()
     if sample_dir is not None and first_sample is not None:
         sample_dir.mkdir(parents=True, exist_ok=False)
         for label, sample in (("first", first_sample), ("last", last_sample)):
@@ -152,6 +159,8 @@ def main():
     parser.add_argument("--seconds", type=float, default=20)
     parser.add_argument("--max-frames", type=int, default=1800)
     parser.add_argument("--samples", type=Path, help="optional NEW local directory for two raw frames")
+    parser.add_argument("--marker-v022", action="store_true",
+                        help="decode the existing PPSA99290 full-screen frame marker")
     args = parser.parse_args()
     if not (1 <= args.port <= 65535 and 1 <= args.seconds <= 60
             and 2 <= args.max_frames <= 3600):
@@ -160,7 +169,7 @@ def main():
         parser.error("sample directory already exists")
     try:
         with socket.create_connection((args.host, args.port), timeout=3) as connection:
-            report = probe(connection, args.seconds, args.max_frames, args.samples)
+            report = probe(connection, args.seconds, args.max_frames, args.samples, args.marker_v022)
     except OSError as exc:
         print(json.dumps({"test": "034", "transport_valid": False,
                           "hardware_capture_gate": "UNASSESSED", "error": str(exc)}))

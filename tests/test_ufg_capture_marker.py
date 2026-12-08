@@ -1,0 +1,68 @@
+import unittest
+
+from tools.ufg_capture_marker import MarkerStats, compare_session, decode_marker
+
+
+def fixture(frame_id, kind=0, black=16, white=235):
+    """Render the published v0.22 layout at its 1080p scaled positions."""
+    width, height = 1920, 1080
+    frame = bytearray([90]) * (width * height) + bytearray([128]) * (width * height // 2)
+    for row in range(2):
+        for col in range(35):
+            bit = col if col < 2 else ((kind >> row) & 1 if col == 2
+                                       else (frame_id >> (32 * row + col - 3)) & 1)
+            x0, x1 = (1300 + col * 18) * 3 // 4, (1300 + (col + 1) * 18) * 3 // 4
+            y0, y1 = (106 + row * 18) * 3 // 4, (106 + (row + 1) * 18) * 3 // 4
+            for y in range(y0, y1):
+                frame[y * width + x0:y * width + x1] = bytes([white if bit else black]) * (x1 - x0)
+    return frame
+
+
+class MarkerTests(unittest.TestCase):
+    def test_all_kinds_and_64_bit_identifier(self):
+        for k, label in enumerate(("original", "lsfg", "synthetic")):
+            for levels in ((16, 235), (0, 255)):
+                value = 0x940CAFE0ABC90201
+                self.assertEqual(decode_marker(fixture(value, k, *levels)), (value, label))
+
+    def test_invalid_missing_or_ambiguous_marker(self):
+        self.assertIsNone(decode_marker(bytes(1920 * 1080 * 3 // 2)))
+        self.assertIsNone(decode_marker(fixture(0)))
+        self.assertIsNone(decode_marker(fixture(7, 3)))
+        frame = fixture(7)
+        frame[86 * 1920 + 981] = 120
+        self.assertIsNone(decode_marker(frame))
+        self.assertIsNone(decode_marker(b"short"))
+
+    def test_correlation_separates_repeated_and_missing_ids(self):
+        stats = MarkerStats()
+        for i, frame_id in enumerate((101, 101, 102, 104)):
+            stats.add(i, fixture(frame_id), 1_000_000_000 + i * 50_000_000)
+        marker = stats.report()
+        self.assertEqual(marker["adjacent_original_repeats"], 1)
+        self.assertEqual(marker["forward_original_id_gaps"], 1)
+        report = {"transport_valid": True, "complete_wire_frames": 4, "source_marker": marker}
+        log = "UFG_CONTINUOUS_STOP session=2 real=10 generated=0 frame_id_first=100 frame_id_last=109 frame_order=O"
+        result = compare_session(report, log, 2)
+        self.assertEqual(result["id_correlation"], "CONSISTENT")
+        self.assertEqual(result["distinct_matching_source_ids"], 3)
+        self.assertEqual(result["missing_within_observed_range"], 1)
+        self.assertEqual(result["hardware_capture_gate"], "REQUIRES_VISUAL_AND_CADENCE_REVIEW")
+        with self.assertRaises(ValueError):
+            compare_session(report, log.replace("frame_order=O", "frame_order=O_L"), 2)
+        report["transport_valid"] = False
+        self.assertEqual(compare_session(report, log, 2)["id_correlation"],
+                         "INSUFFICIENT_OR_INCONSISTENT")
+
+    def test_backward_or_nonoriginal_does_not_correlate(self):
+        stats = MarkerStats()
+        for i, (frame_id, kind) in enumerate(((103, 0), (102, 0), (104, 1))):
+            stats.add(i, fixture(frame_id, kind), i + 1)
+        report = {"transport_valid": True, "complete_wire_frames": 3, "source_marker": stats.report()}
+        log = "UFG_CONTINUOUS_STOP session=2 real=10 generated=0 frame_id_first=100 frame_id_last=109 frame_order=O"
+        self.assertEqual(compare_session(report, log, 2)["id_correlation"],
+                         "INSUFFICIENT_OR_INCONSISTENT")
+
+
+if __name__ == "__main__":
+    unittest.main()

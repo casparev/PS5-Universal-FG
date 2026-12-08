@@ -1,6 +1,6 @@
 # Test 034 — Universal Capture: first decisive gate
 
-Status: implementation started; console evidence pending. Base: codex/ps5-next-tests at
+Status: initial observer CI passed (run 48134243543); marker correlation added; console evidence pending. Base: codex/ps5-next-tests at
 24df02e9ffd9da3f2c879bfa90ea16ea6a895f46. This is a separate research branch.
 Read AGENTS.md first. Do not merge or modify existing native test releases.
 
@@ -89,3 +89,41 @@ dynamic textures. Do not build an integrated LSFG payload yet. A successful
 texture sharing, compositor behavior or scanout. Once justified, ask the
 upstream author for a permitted local capture-only instrumentation path
 without network conversion and without changing producer resources.
+
+
+## Decisive source-ID control without a native rebuild
+
+Prefer the existing hardware-tested PPSA99290 v0.22 (Test 027), if retained
+on the console or in the verified PC packages. Its two-row marker encodes
+the full submitted frame ID and kind. Later builds removed the strip, so
+do not enable this decoder for them. Do not reinstall or rebuild just for
+a static control if the existing build is available. If absent, report
+the blocker and recover the verified package before considering a new build.
+
+Keep the producer at full-screen 1440p SDR and use originals-only for the
+entire measured moving segment. The optional fixed-coordinate decoder
+assumes a full-frame scale to 1920x1080 without crop or letterbox. It checks
+black/white reference cells, rejects ambiguous cells and invalid kinds,
+and records the decoded ID and wire arrival time. It does not infer a
+capture timestamp or automatically correct image geometry. Verify a sample
+visually; if the mapping is wrong, stop and diagnose the geometry.
+
+On the shared PC, after the source begins LIVE originals-only:
+
+    python -m tools.ufg_capture_probe --host OWNED_CONSOLE_ADDRESS --seconds 25 --marker-v022 --samples NEW_LOCAL_DIRECTORY > capture034.json
+
+Stop the source with CIRCLE after the receiver completes; collect its
+completed log using the existing evidence collector for PPSA99290.
+Select the corresponding originals-only session from that single launch:
+
+    python -m tools.ufg_capture_marker --report capture034.json --source-log SOURCE_LOG --session SESSION_NUMBER
+
+Retain both JSON reports with the source log, raw sample hashes and
+configuration. Check at least 20 s of valid moving evidence, decoded
+fraction (aim >=95%), distinct matching source IDs, gaps and repeats,
+original advances per second (aim >=29/s), and image quality. Correlation
+must be consistent with a single completed source segment. These are
+provisional research gates, not guarantees. A stable repeated marker
+despite changing hashes is not a new original. A valid marker alone does
+not prove tear-free images, exact acquisition timing or HDMI scanout.
+Do not declare hardware PASS without the console and visual evidence.
