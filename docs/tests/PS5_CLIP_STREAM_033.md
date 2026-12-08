@@ -11,3 +11,5 @@ The local WSL build from `28479c8675c26af47e539280882ef47eb34feaf0` passed nativ
 The app ZIP at `build/v028-local/package` has SHA-256 `49123f773d67479ae5eeb0421d36dcd3ade4e6a0c70953cc3cf3d14cefb67900`. The two source images and session key were transferred separately via BFpilot and read back.
 
 The agent verified all 32 app-file hashes and modes and the modes of nine directories after transfer. Console transport and input use are pending the owner's manual launch and entry into CLIP PC.
+
+ShadowMountPlus returned HTTP 200 and `installed=true` for PPSA99296 version 01.000.028. The PC sender was armed with a bounded 300-second wait and local receipt logging. Console frame acknowledgements are pending.
