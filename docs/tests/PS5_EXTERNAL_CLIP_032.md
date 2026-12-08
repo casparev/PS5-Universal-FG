@@ -9,3 +9,9 @@ The local WSL build from `fca11d2c9ca99193b1400b49628154df0ff81431` passed nativ
 The PC checked all 32 movement phases and the wrap back to phase zero. BFpilot readback matched the startup file SHA-256 `6aa4eb9eb87f32a84db58621e811c23159d453f531dc8857287d616cc400bca5` and the clip SHA-256 `fd5c4f9eaab21e35ca7557ad4f44ad00572e48d2ea3964f5aaa38ca23b4b0890`.
 
 The agent transferred the app after both assets and verified 32 remote file hashes and modes, plus nine directory modes. Local checks are complete. The [independent GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48100419386) and the first hardware test are tracked separately.
+
+## Registration diagnosis
+
+The owner reported that v0.27 did not install. The agent reread all 32 title files and found matching SHA-256 values, metadata and file modes. The nine source directories currently show 0777, as does the working v0.26 source root. The v0.27 binary has the same dynamic imports as v0.26. ShadowMountPlus returned 404 for PPSA99295 in its title-info API and returned an installed record for PPSA99294. Neither the title evidence directory nor the available manager logs showed a v0.27 launch or registration attempt. The latest mount errors in the checked log referred to PPSA99294.
+
+The verified v0.27 source remains at `/data/homebrew/PPSA99295`. The outstanding step is manual registration of this exact source through ShadowMountPlus, followed by checking its title record and logs.
