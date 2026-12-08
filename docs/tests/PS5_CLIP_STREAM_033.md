@@ -32,3 +32,9 @@ The scene transition confirms that the clip loaded. The current native log canno
 ## Follow-up diagnostic build
 
 BFpilot still reports the v0.28 key as a regular 16-byte file with mode `0644`. That checks the deployed file from BFpilot's process. v0.29 (`PPSA99297`) reads its own key when entering CLIP PC and persists `STREAM_START` immediately. It reports `key_open`, `key_read`, `key_size`, `socket`, `fcntl_getfl`, `fcntl_setfl`, `setsockopt_reuseaddr`, `bind`, `listen`, or `listening`, with the error number captured before cleanup. The report contains no key bytes. The clip remains the fallback if startup fails.
+
+Source revision `4a33acaeba4f79f7c4a0c4728ec41f8007a7ac5a` passed all 34 Python tests, six CTest checks, five CPU Vulkan shader cases and [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48111586952). On the PC, the receiver reported `bind` with `EADDRINUSE` for an occupied port and could start after the port was released. The existing protocol probe confirmed eight packets and rejected three malformed or unauthorized packets, with distinct fresh, cached, and fallback input counts.
+
+WSL reused RADV at pinned revision `1ba9874f478657ccf6da72ce55f0260164cc0bd0`, passed the native link and staging checks, and verified the app ZIP and corresponding source checksums. The ZIP is in `build/v029-local/package`, SHA-256 `59732c55990b20168be1607d22b0f13461a4e6aba7f8a07b370cb52d89630042`.
+
+BFpilot transfer and readback passed for all 32 title files and three inputs, with verified modes for those files and nine app directories. Registration and launch are manual. The next console check reads `STREAM_START` from a newly started CLIP PC segment and correlates it with the PC sender acknowledgements.
