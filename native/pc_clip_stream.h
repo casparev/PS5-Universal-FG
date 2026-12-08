@@ -1,13 +1,14 @@
 #ifndef UFG_PC_CLIP_STREAM_H
 #define UFG_PC_CLIP_STREAM_H
 
-#include <arpa/inet.h>
 #include <array>
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <unistd.h>
 #include <vector>
 #include "lsfg_native.h"
