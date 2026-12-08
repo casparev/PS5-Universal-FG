@@ -6,4 +6,8 @@ Run OFF → ON → OFF in one 1440p scene. Each LSFG segment logs the range of m
 
 The local WSL build from `0871e397044ee96ae446421ec0a5c4a180a37c30` passed native linking and packaging. Python, C, Vulkan fixtures and [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48056371374) passed. The app ZIP at `build/v025-local/package` has SHA-256 `4ae4593ca3344d61e1ac970d6ff40406aaca6b7078fd87506d9d9648b31fc5ec`. The new pixel oracle runs in the title at startup. The general host fixtures do not exercise that PS5 capture path.
 
-The agent transferred the package over BFpilot and verified 32 remote file hashes and modes, plus nine directory modes. Hardware capture verification is pending.
+The agent transferred the package over BFpilot and verified 32 remote file hashes and modes, plus nine directory modes.
+
+## First PS5 startup
+
+The agent recovered `PPSA99293-1796744733-0.log` via BFpilot. SHA-256 `c69cceb7bfe62658c934f172cd5bf4a01853467a220edcdf58c4de7fa2abfd3b`. The console reported `PASS - 4 OUTPUTS / CAPTURE EXACT`, selected GPU BLIT and started the VideoOut sampler. The log snapshot contains no completed segments yet. Live capture ranges, GPU copy timing and VideoOut cadence remain pending.
