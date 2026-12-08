@@ -9,3 +9,5 @@ Compare an originals-only segment, LSFG x2 and another originals-only segment. C
 The WSL build from `c2937ad0869c1645a31f09ac8ec7243b04a549cc` passed native linking and packaging. Disassembly confirmed the driver call sites reach both diagnostic wrappers. All 34 Python tests, six C tests and five host Vulkan fixtures passed. [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48050116746) passed.
 
 The app ZIP remains in `build/v021-local/package` and has SHA-256 `979e1d664015b90a3e6ece396520507eca07a797fe2f52e81e389f54019d61b6`. The agent transferred it through BFpilot and verified 32 remote file hashes and modes, and nine directory modes. Registration and launch are manual.
+
+The agent recovered the console log and two RESULTS images. Across five completed DUSK segments, VideoOut reported 7,232 distinct flips from 7,269 submissions. It observed 2,652 LSFG flips in the active segments and zero generated flips in both originals-only segments. The remaining 37 submissions were unobserved by the sampler. TV/HDMI output remained unmeasured.
