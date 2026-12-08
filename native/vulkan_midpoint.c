@@ -53,6 +53,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     uint32_t previous=0;
     uint64_t session=0;
     uint64_t last_frame_id=0, first_frame_id=1;
+    uint64_t completed_captures=0;
+    double capture_sum_ms=0;
 #endif
     if(pairs==0 || pairs>120)return 2;
     double samples[120]={0}, sum=0, maximum=0;
@@ -268,6 +270,16 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     fg_enabled?(lsfg?"O_L":"O_S"):"O");
                 fprintf(stderr,"%s\n",summary);
                 ufg_evidence_log(&evidence,summary);
+                if(lsfg && fg_enabled && stats.generated){
+                    char capture_line[256];
+                    snprintf(capture_line,sizeof(capture_line),
+                             "CAPTURE session=%" PRIu64 " source=OWNED_IMAGE startup_oracle=EXACT"
+                             " capture_first=%" PRIu64 " capture_last=%" PRIu64
+                             " fg_id_first=%" PRIu64 " fg_id_last=%" PRIu64 " fg_id_step=2 copy_mean_ms=%.6f",
+                             session,completed_captures-stats.generated+1,completed_captures,
+                             first_frame_id+1,last_frame_id,capture_sum_ms/stats.generated);
+                    ufg_evidence_log(&evidence,capture_line);
+                }
                 if(ufg_videoout_valid() && flip_trace.last_observed){
                     const UfgFlipTrace *f=&flip_trace;
                     char trace_line[400], sample_rate[24]="N/A", gap_ms[24]="N/A";
@@ -290,7 +302,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                FILE *report=fopen("/data/ufg_PPSA99292_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99293_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -302,6 +314,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 memset(&stats,0,sizeof(stats));
                 last_quality=(UfgLsfgQuality){0};
                 quality_checks=quality_worse=0;
+                capture_sum_ms=0;
                 quality_line[0]=0;
                 if(toggle || cut){
                     if(toggle)fg_enabled=!fg_enabled;
@@ -381,6 +394,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             /* The interval is coprime to the 240-frame motion cycle. */
             UfgLsfgQuality *sample=stats.pairs%97==0 ? &last_quality : NULL;
             if(!ufg_lsfg_live_pair(lsfg,shift,next,sample,f[0].pixels,gpu_present?NULL:f[2].pixels,&ms))goto done;
+            capture_sum_ms+=ufg_lsfg_capture_ms(lsfg);
             if(sample){
                 quality_checks++;
                 quality_worse+=sample->mae>=sample->repeat_mae;
@@ -463,7 +477,10 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             double presented=now_seconds();
             stats.prepare_seconds+=present_start-pair_start;
             stats.present_seconds+=presented-present_start;
-            if(fg_enabled)ufg_record(&stats,ms,presented-start);
+            if(fg_enabled){
+                ufg_record(&stats,ms,presented-start);
+                if(lsfg)completed_captures++;
+            }
             else ufg_record_original(&stats,presented-start);
             last_original_shift=shift;
             if(display.submitted!=stats.pairs+stats.generated ||

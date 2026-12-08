@@ -95,6 +95,10 @@ def report_for(log, images):
                        "These records count distinct sampled arguments. Unobserved frames include "
                        "sampling gaps and flips pending at the segment boundary.", ""])
         report.extend(f"- `{line}`" for line in flips)
+    captures = [line for line in content.decode("utf-8").splitlines() if line.startswith("CAPTURE ")]
+    if captures:
+        report.extend(["", "## Owned-image capture", ""])
+        report.extend(f"- `{line}`" for line in captures)
     if images:
         report.extend(["", "## RESULTS images from the app buffer", ""])
         report.extend(f"- [{image.name}]({image.name})" for image in images)

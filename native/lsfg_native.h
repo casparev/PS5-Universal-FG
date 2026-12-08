@@ -14,6 +14,7 @@ typedef struct { double mae, repeat_mae; } UfgLsfgQuality;
 int ufg_lsfg_live_pair(UfgLsfgLive *, int previous, int current, UfgLsfgQuality *,
                       uint32_t *original, uint32_t *generated, double *ms);
 VkImage ufg_lsfg_live_output(UfgLsfgLive *);
+double ufg_lsfg_capture_ms(UfgLsfgLive *);
 int ufg_lsfg_live_read_output(UfgLsfgLive *,uint32_t *output);
 void ufg_lsfg_live_close(UfgLsfgLive *);
 #ifdef __cplusplus

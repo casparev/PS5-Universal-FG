@@ -159,9 +159,12 @@ struct Fixture {
     uint32_t timestamp_bits{};
     float timestamp_period{};
     double gpu_ms{};
+    double capture_ms{};
     VkBuffer staging{};
     VmaAllocation staging_memory{};
     uint32_t* mapped{};
+    VkImage scene_source{};
+    VmaAllocation scene_memory{};
     lsfg::Backend backend;
 
     bool owns_device=true;
@@ -170,6 +173,7 @@ struct Fixture {
     explicit Fixture(VkExtent2D size) : extent(size) {}
     ~Fixture() {
         backend.Destroy();
+        if (scene_source) vmaDestroyImage(allocator,scene_source,scene_memory);
         if (staging) vmaDestroyBuffer(allocator, staging, staging_memory);
         if (timing) vkDestroyQueryPool(device, timing, nullptr);
         if (fence) vkDestroyFence(device, fence, nullptr);
@@ -294,7 +298,7 @@ struct Fixture {
     void create_timing(uint32_t bits,float period) {
         VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         info.queryType=VK_QUERY_TYPE_TIMESTAMP;
-        info.queryCount=2;
+        info.queryCount=scene_source ? 4 : 2;
         check(vkCreateQueryPool(device,&info,nullptr,&timing),"timing queries");
         timestamp_bits=bits;
         timestamp_period=period;
@@ -341,6 +345,54 @@ struct Fixture {
         if (readback) check(vmaInvalidateAllocation(allocator,staging_memory,0,bytes()),"invalidate");
     }
 
+    void capture_source(VkImage input) {
+        constexpr auto transfer=VK_PIPELINE_STAGE_TRANSFER_BIT;
+        const auto upload=image_region();
+        transition(scene_source,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,0,transfer,VK_ACCESS_TRANSFER_WRITE_BIT);
+        vkCmdCopyBufferToImage(cmd,staging,scene_source,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&upload);
+        transition(scene_source,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   transfer,VK_ACCESS_TRANSFER_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
+        VkImageCopy capture{};
+        capture.srcSubresource=capture.dstSubresource=upload.imageSubresource;
+        capture.extent=upload.imageExtent;
+        if(timing)vkCmdWriteTimestamp(cmd,transfer,timing,2);
+        vkCmdCopyImage(cmd,scene_source,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&capture);
+        if(timing)vkCmdWriteTimestamp(cmd,transfer,timing,3);
+    }
+
+    void enable_capture() {
+        VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        image.imageType=VK_IMAGE_TYPE_2D;
+        image.format=VK_FORMAT_R8G8B8A8_UNORM;
+        image.extent={extent.width,extent.height,1};
+        image.mipLevels=image.arrayLayers=1;
+        image.samples=VK_SAMPLE_COUNT_1_BIT;
+        image.tiling=VK_IMAGE_TILING_OPTIMAL;
+        image.usage=VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        VmaAllocationCreateInfo alloc{};
+        alloc.usage=VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        check(vmaCreateImage(allocator,&image,&alloc,&scene_source,&scene_memory,nullptr),"scene source image");
+        for(unsigned y=0;y<extent.height;y++)for(unsigned x=0;x<extent.width;x++)
+            mapped[size_t(y)*extent.width+x]=texture_pixel(x,y,24);
+        check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush capture oracle");
+        begin_commands();
+        VkImage input=backend.FrameImage();
+        constexpr auto transfer=VK_PIPELINE_STAGE_TRANSFER_BIT;
+        transition(input,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,0,transfer,VK_ACCESS_TRANSFER_WRITE_BIT);
+        capture_source(input);
+        transition(input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   transfer,VK_ACCESS_TRANSFER_WRITE_BIT,transfer,VK_ACCESS_TRANSFER_READ_BIT);
+        record_readback(input);
+        finish_commands(true);
+        for(unsigned y=0;y<extent.height;y++)for(unsigned x=0;x<extent.width;x++)
+            if(mapped[size_t(y)*extent.width+x]!=texture_pixel(x,y,24))
+                throw std::runtime_error("owned image capture mismatch");
+        std::puts("UFG_OWNED_CAPTURE_EXACT");
+    }
+
     bool frame(int offset,bool readback=true) {
         if (live_scene) live_scene->render(offset,mapped);
         else {
@@ -355,11 +407,12 @@ struct Fixture {
         transition(input,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,0,transfer,VK_ACCESS_TRANSFER_WRITE_BIT);
         const auto copy=image_region();
-        vkCmdCopyBufferToImage(cmd,staging,input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+        if(timing)vkCmdResetQueryPool(cmd,timing,0,scene_source?4:2);
+        if(scene_source)capture_source(input);
+        else vkCmdCopyBufferToImage(cmd,staging,input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
         transition(input,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,
                    transfer,VK_ACCESS_TRANSFER_WRITE_BIT,compute,VK_ACCESS_SHADER_READ_BIT);
         if (timing) {
-            vkCmdResetQueryPool(cmd,timing,0,2);
             vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,timing,0);
         }
         bool generated=backend.Record(cmd);
@@ -371,11 +424,12 @@ struct Fixture {
         }
         finish_commands(generated && readback);
         if (generated && timing) {
-            uint64_t ticks[2]{};
-            check(vkGetQueryPoolResults(device,timing,0,2,sizeof(ticks),ticks,sizeof(ticks[0]),
+            uint64_t ticks[4]{};
+            check(vkGetQueryPoolResults(device,timing,0,scene_source?4:2,sizeof(ticks),ticks,sizeof(ticks[0]),
                                         VK_QUERY_RESULT_64_BIT),"timing results");
             uint64_t mask=timestamp_bits==64 ? UINT64_MAX : (uint64_t{1}<<timestamp_bits)-1;
             gpu_ms=double((ticks[1]-ticks[0])&mask)*timestamp_period/1000000.0;
+            if(scene_source)capture_ms=double((ticks[3]-ticks[2])&mask)*timestamp_period/1000000.0;
         }
         return generated;
     }
@@ -441,10 +495,11 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
         fixture.queue=queue;
         fixture.family=family;
         fixture.create_resources(shaders);
+        fixture.enable_capture();
         run_sessions(fixture);
         fixture.create_timing(bits,period);
         *result=live.release();
-        return "PASS - 4 OUTPUTS";
+        return "PASS - 4 OUTPUTS / CAPTURE EXACT";
     } catch (const std::exception& e) {
         std::fprintf(stderr,"UFG_LSFG_FAIL %s\n",e.what());
         return "FAIL - SEE LOG";
@@ -514,6 +569,9 @@ extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, 
 
 extern "C" VkImage ufg_lsfg_live_output(UfgLsfgLive* live) {
     return live->fixture.backend.OutputImage();
+}
+extern "C" double ufg_lsfg_capture_ms(UfgLsfgLive* live) {
+    return live->fixture.capture_ms;
 }
 
 extern "C" int ufg_lsfg_live_read_output(UfgLsfgLive* live,uint32_t* output) {
@@ -598,6 +656,7 @@ int main(int argc,char** argv) {
         auto& fixture=live.fixture;
         verify_renderer(fixture.extent);
         fixture.start(shaders);
+        fixture.enable_capture();
         run_sessions(fixture);
         if (!fixture.timestamp_bits) throw std::runtime_error("compute timestamps unavailable");
         fixture.create_timing(fixture.timestamp_bits,fixture.timestamp_period);
