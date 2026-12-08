@@ -1,4 +1,6 @@
-# Test 045 — native clip availability (read-only PC gate)
+# Test 045 — native clip availability (ABANDONED)
+
+**Closed by owner decision. Historical diagnostic only. Do not execute or extend.**
 
 Owner requested withdrawal of upstream question; issue 2 was closed and
 title/body replaced with Withdrawn. Permanent deletion unavailable; previous
@@ -56,3 +58,19 @@ hidden temporary files, broader permissions, or new native build.
 No live capture or decodability conclusion. No private raw report committed.
 Earlier upstream issue was withdrawn and closed at owner's request;
 no further outreach.
+
+## Final decision — ABANDONED
+
+Owner confirmed the clip exists in Media Gallery and that the monitored
+folder was the top-level video directory. Ordinary browsing showed nested
+title/clip directories, including one with a saved video. The single-folder
+monitor had no recursive coverage. Thus the original negative result is
+inconclusive about live file availability. No further recursive monitor,
+file-tail decoder, or repeat recording is authorized or planned. Even a
+positive result would leave compression, storage, decoding and latency
+barriers; this route does not directly serve real-time native FG.
+This was the cloud agent's own experiment inspired by PShare, not a Codex
+proposal. Retain historical evidence only; remove it from active priorities.
+The earlier visual exclusion observations remain separate and useful.
+Focus on documented authorized direct image-source and presentation
+interfaces; no speculative hooks, new standalone tests or external outreach.
