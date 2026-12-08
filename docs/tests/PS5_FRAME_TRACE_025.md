@@ -1,0 +1,15 @@
+# Test 025 — Frame trace on PS5
+
+PS5-UFG Frame Trace uses PPSA99288 and version 01.000.020. It keeps the 1440p DUSK/NIGHT demo, existing LSFG paths and live controller behavior from v0.19.
+
+The final output HUD shows a launch-local frame number and the type `ORIGINAL`, `LSFG` or `SYNTHETIC`. The ID advances after each successful live `vkQueuePresentKHR` call. It stays sequential across SQUARE toggles, TRIANGLE cuts and CROSS restarts, then starts over on a new app launch. READY and RESULTS carry no measured frame ID. The GPU blit path copies the HUD rectangle after blitting the generated image.
+
+The app's log in `/data/ufg-lsfg/PPSA99288-*.log` records the successful submission range at each segment stop. The range is inclusive. `frame_order=O` means every ID is original. `O_L` and `O_S` mean original then LSFG or synthetic, alternating from the first ID. Timed samples include the latest submitted ID so partial logs remain interpretable. These are queue submissions. Scanout FPS remains N/A in the app.
+
+## Procedure for the owner
+
+1. Copy the intact app ZIP and its matching standalone `ufg_transfer.py` into a-Shell Documents. With BFpilot active, run `python3 ufg_transfer.py` and wait for `UFG_TRANSFER_OK`. Scan and open the new title manually in ShadowMountPlus.
+2. Record the TV at 120 fps or higher if available, or use a capture path that resolves consecutive 60 Hz output frames. Keep the top-right marker readable. Press CROSS, then SQUARE to begin an originals-only segment if LSFG started active. Press SQUARE for LSFG, then SQUARE for the second originals-only segment. Let the moving scene run for several passes per segment. Press CIRCLE to save RESULTS and close manually using the PS menu. If the HUD says SYNTHETIC, the recording cannot validate LSFG.
+3. Keep the recording and matching app log. Compare visible IDs and frame types to the corresponding submitted ranges. Treat frames sampled twice by a high-speed camera as one displayed refresh when warranted by the recording cadence. Report capture gaps or unreadable IDs separately. PerfBar can corroborate cadence. A single RESULTS image cannot establish order.
+
+This test uses the owned homebrew. Commercial-game capture and independent presentation remain unresolved.

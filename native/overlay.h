@@ -67,12 +67,19 @@ static double ufg_p95(const double *v,unsigned n){
     return sorted[(n*95+99)/100-1];
 }
 enum { UFG_HUD_X=48,UFG_HUD_Y=48,UFG_HUD_WIDTH=2200,UFG_HUD_HEIGHT=440 };
+enum { UFG_FRAME_LABEL_X=1300,UFG_FRAME_LABEL_Y=61 };
+static void ufg_frame_label(uint32_t *pixels,unsigned w,unsigned h,uint64_t id,const char *kind){
+    char label[32];
+    snprintf(label,sizeof(label),"%s %06" PRIu64,kind,id);
+    ufg_text(pixels,w,h,UFG_FRAME_LABEL_X,UFG_FRAME_LABEL_Y,5,label,0xffe6edf7);
+}
+
 static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s){
     const uint32_t bg=0xff121c2c, white=0xffe6edf7, blue=0xff8abfff, green=0xff65dca9;
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.19 - READY":s->final==1?"PS5-UFG 0.19 - RESULTS":"PS5-UFG 0.19 - LIVE",white);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.20 - READY":s->final==1?"PS5-UFG 0.20 - RESULTS":"PS5-UFG 0.20 - LIVE",white);
     const char *backend="SYNTHETIC FG X2 / LSFG OFF";
     if(s->fg_bypass)backend="FG OFF / ORIGINAL FRAMES ONLY";
     else if(s->lsfg_live){

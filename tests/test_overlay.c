@@ -19,6 +19,16 @@ int main(void){
     assert(pixels[1439*w+2559]==0);
     unsigned lit=0;for(unsigned y=65;y<93;y++)for(unsigned x=72;x<1000;x++)lit+=pixels[y*w+x]==0xffe6edf7;
     assert(lit>100);
+    const size_t label = (size_t)UFG_FRAME_LABEL_Y*w+UFG_FRAME_LABEL_X;
+    assert(pixels[label+5]==0xff121c2c);
+    ufg_frame_label(pixels,w,h,7,"ORIGINAL");
+    assert(pixels[label+5]==0xffe6edf7); /* O has a lit second column. */
+    const size_t last_digit = label+14*6*5;
+    assert(pixels[last_digit]==0xffe6edf7); /* 7 starts with a lit first column. */
+    ufg_hud_draw(pixels,w,h,&s);
+    assert(pixels[last_digit]==0xff121c2c);
+    ufg_frame_label(pixels,w,h,8,"LSFG");
+    assert(pixels[label]==0xffe6edf7 && pixels[label+5]==0xff121c2c);
     free(pixels);
     puts("UFG_OVERLAY_TEST_OK");return 0;
 }
