@@ -269,13 +269,19 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 ufg_videoout_sample(&display.flips,display.queued_total);
                 if(ufg_videoout_valid() && display.flips.last_observed){
                     const UfgFlipTrace *f=&display.flips;
-                    char trace_line[300];
+                    char trace_line[400], sample_rate[24]="N/A", gap_ms[24]="N/A";
+                    const double duration=f->last_seen-f->first_seen;
+                    if(duration>0){
+                        snprintf(sample_rate,sizeof(sample_rate),"%.3f",ufg_rate(f->originals+f->generated-1,duration));
+                        snprintf(gap_ms,sizeof(gap_ms),"%.3f",1000*f->longest_gap);
+                    }
                     snprintf(trace_line,sizeof(trace_line),
                              "VIDEOOUT session=%" PRIu64 " observed_original=%" PRIu64
                              " observed_generated=%" PRIu64 " unobserved=%" PRIu64 " last_frame_id=%" PRIu64
-                             " first_ordinal=%" PRIu64,
+                             " first_ordinal=%" PRIu64 " skipped_between=%" PRIu64 " observed_per_s=%s max_observation_gap_ms=%s",
                              session,f->originals,f->generated,display.submitted-f->originals-f->generated,
-                             first_frame_id+f->last_observed-f->first_ordinal,f->first_ordinal);
+                             first_frame_id+f->last_observed-f->first_ordinal,f->first_ordinal,
+                             f->skipped_between,sample_rate,gap_ms);
                     ufg_evidence_log(&evidence,trace_line);
                 }else{
                     char trace_line[96];
@@ -283,7 +289,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     ufg_evidence_log(&evidence,trace_line);
                 }
                 display.flips=(UfgFlipTrace){0};
-                FILE *report=fopen("/data/ufg_PPSA99290_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99291_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);

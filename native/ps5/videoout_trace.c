@@ -1,7 +1,9 @@
 /* Observe VideoOut calls made by this title's single, pinned FIFO swapchain. */
+#define _POSIX_C_SOURCE 200809L
 #include "videoout_trace.h"
 #include <ps5platform/videoout.h>
 #include <stdatomic.h>
+#include <time.h>
 
 static atomic_int title_handle=-1, invalid;
 static _Atomic uint64_t accepted;
@@ -38,6 +40,10 @@ int ufg_videoout_sample(UfgFlipTrace *trace,uint64_t queued){
     uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS]={0};
     if(sceVideoOutGetFlipStatus(atomic_load(&title_handle),status)!=0)return 0;
     uint64_t shown=status[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT];
-    if(ufg_videoout_valid() && shown<=atomic_load(&accepted))ufg_flip_observe(trace,shown,queued);
+    if(ufg_videoout_valid() && shown>trace->last_observed && shown<=atomic_load(&accepted)){
+        struct timespec time;
+        if(clock_gettime(CLOCK_MONOTONIC,&time)==0)
+            ufg_flip_observe(trace,shown,queued,(double)time.tv_sec+(double)time.tv_nsec/1000000000.0);
+    }
     return 1;
 }
