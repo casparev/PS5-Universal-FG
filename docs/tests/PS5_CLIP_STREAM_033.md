@@ -13,3 +13,18 @@ The app ZIP at `build/v028-local/package` has SHA-256 `49123f773d67479ae5eeb0421
 The agent verified all 32 app-file hashes and modes and the modes of nine directories after transfer. Console transport and input use are pending the owner's manual launch and entry into CLIP PC.
 
 ShadowMountPlus returned HTTP 200 and `installed=true` for PPSA99296 version 01.000.028. The PC sender was armed with a bounded 300-second wait and local receipt logging. Console frame acknowledgements are pending.
+
+## First PS5 run
+
+BFpilot recovered the console log `PPSA99296-1796748116-0.log` and two app-buffer RESULTS images. The log SHA-256 is `1465669b566d357f645d691c126e4549651f5b224dbb5c6424135583aec44e7f`. The PC sender timed out while establishing TCP and received no acknowledgements. The console reported `listening=0` throughout CLIP PC, with zero accepted packets, rejects, fresh inputs and cached inputs. All 4,343 measured clip inputs came from the preloaded fallback.
+
+| Segment | Mode | Fallback inputs | VideoOut observed / submitted | VideoOut observations/s |
+|---:|---|---:|---:|---:|
+| 3 | LSFG | 1,690 | 3,378 / 3,380 | 59.942 |
+| 4 | Originals only | 937 | 936 / 937 | 30.004 |
+| 5 | LSFG | 1,019 | 2,035 / 2,038 | 59.937 |
+| 6 | Originals only | 697 | 696 / 697 | 30.014 |
+
+The four CLIP PC segments had zero internal VideoOut sampling gaps and zero query errors. All 29 sampled LSFG outputs beat the repeat baseline. The final stop was recorded as CIRCLE. HDMI remains unmeasured.
+
+The scene transition confirms that the clip loaded. The current native log cannot distinguish failure to read the 16-byte key from failure of `socket`, nonblocking configuration, `setsockopt`, `bind` or `listen`. Instrument the key-read outcome and first failing operation with its error code while keeping the key private. The next console gate is `listening=1`, a PC acknowledgement, and a matching fresh input recorded in a measured segment.
