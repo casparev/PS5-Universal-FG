@@ -1,7 +1,28 @@
 # Test 036-B — discriminate native gameplay capture from PBS composition
 
-Date: 2026-12-08. Status: proposed, not executed. No new payload, no
-native build, no console modification. Preserve existing validated titles.
+Date: 2026-12-08. Status: positive owner-reported visual comparison;
+raw video and controlled conditions not independently verified. No new
+payload, native build or console modification by the agent. Preserve
+existing validated titles.
+
+## Owner hardware result — 2026-12-08
+
+The owner reported: "Confermo, nellla registrazione non appare prefbar".
+Combined with the earlier PBS screenshot and owner confirmation that
+PrefBar was visible on both TV and PBS, this establishes an observed
+difference in the two capture behaviors on the owner's environment.
+The native clip itself was not supplied; exact title, recording mode,
+duration, and continuous PrefBar visibility during recording have not
+been independently checked. No clip hash or cadence measurement available.
+Do not claim proof of the capture tap location, raw image access,
+live frame access, or exclusion of arbitrary future ImageBox surfaces.
+
+Verdict: positive preliminary separation lead for native recording;
+universal capture/present gate still PARTIAL. Next: verify continuous
+visibility of PrefBar on TV during native recording, if not already done;
+then investigate documented/authorized live capture interfaces with
+matching exclusion behavior and image ownership/synchronization.
+Do not repeat PBS/PrefBar tests just to confirm the previous screenshot.
 
 ## Why this test is decisive
 
@@ -104,9 +125,10 @@ At 30 fps the source interval is 33.33 ms, at 60 Hz output interval
 
 ## Decision
 
-Do the local native clip comparison first. If it produces a meaningful
-difference, investigate the supported capture interface/ownership
-contract, not private offsets or guessed layer masks. If no authorized
+The local native clip comparison produced a positive owner-reported
+result. Investigate the supported capture interface/ownership contract,
+not private offsets or guessed layer masks. If no authorized
 live source exists, record the universal native route as blocked and
 retain cooperative owned-homebrew LSFG. No further TCP/HUD or arbitrary
-new payload variants. No new CI/hardware result is claimed by this report.
+new payload variants. No new CI or independently verified hardware result
+is claimed by this documentation update.
