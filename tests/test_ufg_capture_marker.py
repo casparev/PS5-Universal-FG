@@ -1,6 +1,6 @@
 import unittest
 
-from tools.ufg_capture_marker import MarkerStats, compare_session, decode_marker
+from tools.ufg_capture_marker import MarkerStats, compare_feedback, compare_session, decode_marker
 
 
 def fixture(frame_id, kind=0, black=16, white=235):
@@ -19,6 +19,23 @@ def fixture(frame_id, kind=0, black=16, white=235):
 
 
 class MarkerTests(unittest.TestCase):
+    def test_feedback_requires_matching_output_identity_and_readable_controls(self):
+        def report(*frames):
+            stats = MarkerStats()
+            for i, frame in enumerate(frames):
+                stats.add(i, frame, i + 1)
+            return {"transport_valid": True, "complete_wire_frames": len(frames), "source_marker": stats.report()}
+
+        tag = fixture(0xBEEF000000000001, kind=2)
+        output = report(tag)
+        clean = report(fixture(1))
+        self.assertEqual(compare_feedback(clean, output)["feedback_marker_result"], "NO_MATCH_IN_SUPPLIED_FRAMES")
+        feedback = compare_feedback(report(fixture(1), tag), output)
+        self.assertEqual(feedback["feedback_marker_result"], "MATCHED_OUTPUT_MARKER")
+        self.assertEqual(feedback["matched_output_ids"], [0xBEEF000000000001])
+        for ambiguous in (report(b"short"), report(fixture(2, kind=2))):
+            self.assertEqual(compare_feedback(ambiguous, output)["feedback_marker_result"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(compare_feedback(clean, clean)["feedback_marker_result"], "INSUFFICIENT_EVIDENCE")
     def test_all_kinds_and_64_bit_identifier(self):
         for k, label in enumerate(("original", "lsfg", "synthetic")):
             for levels in ((16, 235), (0, 255)):

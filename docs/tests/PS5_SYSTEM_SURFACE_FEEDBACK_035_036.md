@@ -9,6 +9,16 @@ an explicitly distinct layer candidate. No speculative ShellUI implementation.
 
 The owner reported PrefBar visible throughout native recording and absent from the saved clip. Live Stream8 036-C is blocked at readiness. Neither result qualifies the proposed UFG surface. Check the same visible UFG pattern on the display and in the selected capture before 037/038. [Native recording](PS5_NATIVE_CAPTURE_LAYER_036B.md) · [PC readiness decision](PS5_CAPTURE_PATH_COMPARISON_036C.md#pc-readiness-decision)
 
+## Offline UFG output marker control
+
+For a future supported test, keep the producer originals-only with the readable source marker. Use the `synthetic` marker kind on the test surface, with a fresh ID range reserved for that run. Acquire the selected source and the actual display independently over the same interval. Keep the display evidence for the before, during and after intervals and confirm that the marker was clearly visible. Feed the two decoded marker reports from the during interval to the existing host tool.
+
+```text
+python -m tools.ufg_capture_marker --report capture-markers.json --output-report display-markers.json
+```
+
+Each JSON report uses `complete_wire_frames`, `transport_valid` and `source_marker.records`, with a `kind` and `frame_id` per readable marker. A matching output ID flags potential feedback for visual confirmation. With missing display tags, unidentified capture tags, invalid transport, or less than 95% readable frames on either side, the result stays insufficient. A clean comparison reports no match only in the supplied frames. It still requires synchronized visual review and a verified mapping of the marker region. Host fixtures cover matching, clean and inconclusive cases. The native source and surface are still awaiting a compatible authorized path.
+
 ## Critical question
 
 Can an image surface coexist with the independently rendering owned

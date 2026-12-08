@@ -13,6 +13,8 @@ First planned game God of War Ragnarök PPSA08330 6.006.00 (owner reported), Fav
 
 **Next gate.** Find a supported image and synchronization contract and an independent output surface. A qualifying test must show the actual UFG output on the display while it stays out of the selected capture. Unlock dynamic present, GPU coexistence, original-only passthrough and independent LSFG in that order. [Architecture](ARCHITECTURE.md#independent-capture-and-present)
 
+The host marker comparer now checks whether a dedicated UFG output ID reappears in captured input and flags incomplete evidence. It is ready for two synchronized reports from a future authorized source and display. Remote Play is optional and is outside this native check. [Offline output marker control](tests/PS5_SYSTEM_SURFACE_FEEDBACK_035_036.md#offline-ufg-output-marker-control)
+
 **Live PC candidate.** chiaki-ng exposes decoded Remote Play frames to the PC before drawing. An owned PC output is physically outside that PS5-origin source. A normally paired session and decoded marker test are pending. MihawkOS documents native presentation for cooperating broker clients. Capture and presentation beside an independently running PS5 title remain open. [Live interface review](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#live-frame-interface-identified)
 
 - The coding agent transfers each verified test package from the shared PC to the owner's PS5 over BFpilot and verifies readback and permissions. Keep the package on the PC. The owner controls ShadowMountPlus registration, manual launch and hands-on testing.

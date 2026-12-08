@@ -122,18 +122,58 @@ def compare_session(report, log_text, session):
     }
 
 
+def compare_feedback(capture_report, output_report):
+    """Look for the dedicated synthetic output IDs in independently acquired input."""
+    def markers(report):
+        records = report["source_marker"]["records"]
+        total = report["complete_wire_frames"]
+        if total < len(records):
+            raise ValueError("marker count exceeds complete frame count")
+        tagged = {record["frame_id"] for record in records if record["kind"] == "synthetic"}
+        return tagged, len(records) / total if total else 0
+
+    captured, capture_readable = markers(capture_report)
+    displayed, output_readable = markers(output_report)
+    matched = sorted(captured & displayed)
+    valid = capture_report.get("transport_valid") and output_report.get("transport_valid")
+    if matched:
+        verdict = "MATCHED_OUTPUT_MARKER"
+    elif captured or not displayed or not valid or min(capture_readable, output_readable) < 0.95:
+        verdict = "INSUFFICIENT_EVIDENCE"
+    else:
+        verdict = "NO_MATCH_IN_SUPPLIED_FRAMES"
+    return {
+        "feedback_marker_result": verdict,
+        "matched_output_ids": matched,
+        "capture_tagged_ids": len(captured),
+        "display_tagged_ids": len(displayed),
+        "capture_readable_fraction": capture_readable,
+        "display_readable_fraction": output_readable,
+        "hardware_separation_gate": "REQUIRES_SYNCHRONIZED_VISUAL_REVIEW",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", required=True, type=Path)
-    parser.add_argument("--source-log", required=True, type=Path)
-    parser.add_argument("--session", required=True, type=int)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--source-log", type=Path)
+    mode.add_argument("--output-report", type=Path)
+    parser.add_argument("--session", type=int)
     args = parser.parse_args()
+    if (args.source_log is None) != (args.session is None):
+        parser.error("--source-log and --session must be supplied together")
     try:
-        result = compare_session(json.loads(args.report.read_text(encoding="utf-8")),
-                                 args.source_log.read_text(encoding="utf-8"), args.session)
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+        if args.output_report:
+            result = compare_feedback(report, json.loads(args.output_report.read_text(encoding="utf-8")))
+        else:
+            result = compare_session(report, args.source_log.read_text(encoding="utf-8"), args.session)
     except (OSError, ValueError, KeyError) as exc:
         parser.exit(2, str(exc) + "\n")
     print(json.dumps(result, indent=2))
+    if args.output_report:
+        return 0 if result["feedback_marker_result"] == "NO_MATCH_IN_SUPPLIED_FRAMES" else 2
     return 0 if result["id_correlation"] == "CONSISTENT" else 2
 
 
