@@ -2,11 +2,19 @@
 #define _POSIX_C_SOURCE 200809L
 #include "videoout_trace.h"
 #include <ps5platform/videoout.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <time.h>
 
 static atomic_int title_handle=-1, invalid;
 static _Atomic uint64_t accepted;
+static _Atomic uint64_t segment_ordinal;
+static atomic_int stopping;
+static pthread_mutex_t trace_lock=PTHREAD_MUTEX_INITIALIZER;
+static pthread_t worker;
+static int worker_started;
+static UfgFlipTrace trace;
+extern int sceKernelUsleep(uint32_t microseconds);
 
 int __real_sceVideoOutOpen(int32_t,int32_t,int32_t,const void *);
 int __real_sceVideoOutSubmitFlip(int32_t,int32_t,uint32_t,int64_t);
@@ -35,15 +43,58 @@ int ufg_videoout_valid(void){
     return atomic_load(&title_handle)>=0 && !atomic_load(&invalid);
 }
 
-int ufg_videoout_sample(UfgFlipTrace *trace,uint64_t queued){
-    if(!trace->first_ordinal || !ufg_videoout_valid())return 0;
+static void observe_status(uint64_t segment){
     uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS]={0};
-    if(sceVideoOutGetFlipStatus(atomic_load(&title_handle),status)!=0)return 0;
+    struct timespec time;
+    int ok=sceVideoOutGetFlipStatus(atomic_load(&title_handle),status)==0 &&
+           clock_gettime(CLOCK_MONOTONIC,&time)==0;
     uint64_t shown=status[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT];
-    if(ufg_videoout_valid() && shown>trace->last_observed && shown<=atomic_load(&accepted)){
-        struct timespec time;
-        if(clock_gettime(CLOCK_MONOTONIC,&time)==0)
-            ufg_flip_observe(trace,shown,queued,(double)time.tv_sec+(double)time.tv_nsec/1000000000.0);
+    pthread_mutex_lock(&trace_lock);
+    if(trace.first_ordinal==segment){
+        trace.queries++;
+        if(!ok)trace.query_errors++;
+        else if(ufg_videoout_valid())
+            ufg_flip_observe(&trace,shown,atomic_load(&accepted),
+                             (double)time.tv_sec+(double)time.tv_nsec/1000000000.0);
     }
-    return 1;
+    pthread_mutex_unlock(&trace_lock);
+}
+
+static void *sample_worker(void *unused){
+    (void)unused;
+    while(!atomic_load(&stopping)){
+        uint64_t segment=atomic_load(&segment_ordinal);
+        if(segment && ufg_videoout_valid())observe_status(segment);
+        sceKernelUsleep(4000);
+    }
+    return NULL;
+}
+
+int ufg_videoout_start(void){
+    worker_started=pthread_create(&worker,NULL,sample_worker,NULL)==0;
+    return worker_started;
+}
+
+void ufg_videoout_begin(uint64_t first_ordinal,int alternating){
+    pthread_mutex_lock(&trace_lock);
+    trace=(UfgFlipTrace){.first_ordinal=first_ordinal,.alternating=alternating};
+    atomic_store(&segment_ordinal,first_ordinal);
+    pthread_mutex_unlock(&trace_lock);
+}
+
+UfgFlipTrace ufg_videoout_end(void){
+    pthread_mutex_lock(&trace_lock);
+    UfgFlipTrace result=trace;
+    trace=(UfgFlipTrace){0};
+    atomic_store(&segment_ordinal,0);
+    pthread_mutex_unlock(&trace_lock);
+    return result;
+}
+
+void ufg_videoout_stop(void){
+    if(worker_started){
+        atomic_store(&stopping,1);
+        pthread_join(worker,NULL);
+        worker_started=0;
+    }
 }

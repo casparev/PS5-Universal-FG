@@ -18,7 +18,6 @@ typedef struct {
     uint64_t submitted;
 #ifdef UFG_NATIVE_TITLE
     uint64_t queued_total;
-    UfgFlipTrace flips;
 #endif
 } UfgDisplay;
 
@@ -98,9 +97,6 @@ static int display_init(UfgDisplay *d,VkPhysicalDevice gpu,VkDevice dev,uint32_t
 #include "lsfg_blit.h"
 static int display_frame_source(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,uint32_t w,uint32_t h,
                                 VkImage generated,const VkBufferImageCopy *hud,uint32_t hud_count){
-#ifdef UFG_NATIVE_TITLE
-    ufg_videoout_sample(&d->flips,d->queued_total);
-#endif
     uint32_t i=0;
     DTRY(vkAcquireNextImageKHR(dev,d->swap,UINT64_C(2000000000),d->acquired,0,&i));
     if(i>=d->count)return 0;
@@ -145,7 +141,6 @@ static int display_frame_source(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffe
     d->submitted++;
 #ifdef UFG_NATIVE_TITLE
     d->queued_total++;
-    ufg_videoout_sample(&d->flips,d->queued_total);
 #endif
     return 1;
 }

@@ -4,7 +4,7 @@
 
 typedef struct {
     uint64_t first_ordinal, last_observed, originals, generated;
-    uint64_t skipped_between;
+    uint64_t skipped_between, queries, query_errors;
     double first_seen, last_seen, longest_gap;
     int alternating;
 } UfgFlipTrace;
@@ -25,7 +25,10 @@ static inline void ufg_flip_observe(UfgFlipTrace *trace,uint64_t shown,uint64_t 
 }
 
 #ifdef UFG_NATIVE_TITLE
-int ufg_videoout_sample(UfgFlipTrace *,uint64_t queued);
+int ufg_videoout_start(void);
+void ufg_videoout_begin(uint64_t first_ordinal,int alternating);
+UfgFlipTrace ufg_videoout_end(void);
+void ufg_videoout_stop(void);
 int ufg_videoout_valid(void);
 #endif
 #endif

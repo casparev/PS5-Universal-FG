@@ -22,7 +22,7 @@ void ufg_lsfg_wait_for_manual_close(void) {
 
 int main(void) {
     platform_init("PS5-UFG");
-    fputs("UFG_NATIVE_BEGIN v0.23\n", stderr);
+    fputs("UFG_NATIVE_BEGIN v0.24\n", stderr);
     volkInitializeCustom(vk_icdGetInstanceProcAddr);
     if (!vkCreateInstance) {
         fputs("UFG_NATIVE_FAIL missing_instance_dispatch\n", stderr);

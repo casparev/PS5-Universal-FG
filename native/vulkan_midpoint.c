@@ -225,6 +225,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
         ufg_evidence_open(&evidence);
         ufg_evidence_log(&evidence,lsfg_status);
         ufg_evidence_log(&evidence,present_path);
+        ufg_evidence_log(&evidence,ufg_videoout_start()?"VIDEOOUT_WORKER nominal_sleep_us=4000":"VIDEOOUT_WORKER UNAVAILABLE");
         if(!pad_open())fputs("UFG_PAD_WAITING player0\n",stderr);
         fputs("UFG_CONTINUOUS_READY cross_start circle_stop\n",stderr);
         fflush(stderr);
@@ -252,6 +253,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             int toggle=running && (pressed&PAD_SQUARE) && !(pressed&PAD_CIRCLE);
             int cut=running && lsfg && (pressed&PAD_TRIANGLE) && !(pressed&(PAD_CIRCLE|PAD_SQUARE));
             if(running && (toggle || cut || (pressed&PAD_CIRCLE))){
+                UfgFlipTrace flip_trace=ufg_videoout_end();
                 if(!toggle && !cut){running=0;screen_dirty=1;}
                 hud=ufg_snapshot(&stats,display.refresh,1);
                 char summary[1024];
@@ -266,9 +268,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     fg_enabled?(lsfg?"O_L":"O_S"):"O");
                 fprintf(stderr,"%s\n",summary);
                 ufg_evidence_log(&evidence,summary);
-                ufg_videoout_sample(&display.flips,display.queued_total);
-                if(ufg_videoout_valid() && display.flips.last_observed){
-                    const UfgFlipTrace *f=&display.flips;
+                if(ufg_videoout_valid() && flip_trace.last_observed){
+                    const UfgFlipTrace *f=&flip_trace;
                     char trace_line[400], sample_rate[24]="N/A", gap_ms[24]="N/A";
                     const double duration=f->last_seen-f->first_seen;
                     if(duration>0){
@@ -278,18 +279,18 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),
                              "VIDEOOUT session=%" PRIu64 " observed_original=%" PRIu64
                              " observed_generated=%" PRIu64 " unobserved=%" PRIu64 " last_frame_id=%" PRIu64
-                             " first_ordinal=%" PRIu64 " skipped_between=%" PRIu64 " observed_per_s=%s max_observation_gap_ms=%s",
+                             " first_ordinal=%" PRIu64 " skipped_between=%" PRIu64 " observed_per_s=%s max_observation_gap_ms=%s"
+                             " queries=%" PRIu64 " query_errors=%" PRIu64,
                              session,f->originals,f->generated,display.submitted-f->originals-f->generated,
                              first_frame_id+f->last_observed-f->first_ordinal,f->first_ordinal,
-                             f->skipped_between,sample_rate,gap_ms);
+                             f->skipped_between,sample_rate,gap_ms,f->queries,f->query_errors);
                     ufg_evidence_log(&evidence,trace_line);
                 }else{
                     char trace_line[96];
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                display.flips=(UfgFlipTrace){0};
-                FILE *report=fopen("/data/ufg_PPSA99291_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99292_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -318,7 +319,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 }
                 display.submitted=0;
                 first_frame_id=last_frame_id+1;
-                display.flips=(UfgFlipTrace){.first_ordinal=display.queued_total+1,.alternating=fg_enabled};
+                ufg_videoout_begin(display.queued_total+1,fg_enabled);
                 running=1;session++;last_hud=-1;
                 hud=ufg_snapshot(&stats,display.refresh,0);
                 fprintf(stderr,"UFG_CONTINUOUS_START session=%" PRIu64 "\n",session);
@@ -508,6 +509,7 @@ done:
     if(dev){
         (void)vkDeviceWaitIdle(dev);
 #ifdef UFG_NATIVE_TITLE
+        ufg_videoout_stop();
         if(evidence.log)fclose(evidence.log);
         ufg_lsfg_live_close(lsfg);
 #endif
