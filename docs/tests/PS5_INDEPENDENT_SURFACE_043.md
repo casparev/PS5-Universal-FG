@@ -229,3 +229,7 @@ exclusion does not establish a live source, 60 Hz presentation, full-screen
 output, GPU interop, or non-feedback for any other surface/capture pair.
 No deployment or build by the cloud agent. No clip or attachment hashes
 claimed. Keep Codex's branch unchanged.
+
+## Owner decision and next gate
+
+PBS/DualSense comparison skipped by owner. Inclusion remains hypothesis. See [Test 044 programmable surface readiness](PS5_PROGRAMMABLE_SURFACE_044.md). No supported API identified yet.
