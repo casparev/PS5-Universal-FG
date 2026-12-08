@@ -11,3 +11,16 @@ The agent transferred the package over BFpilot and verified 32 remote file hashe
 ## First PS5 startup
 
 The agent recovered `PPSA99293-1796744733-0.log` via BFpilot. SHA-256 `c69cceb7bfe62658c934f172cd5bf4a01853467a220edcdf58c4de7fa2abfd3b`. The console reported `PASS - 4 OUTPUTS / CAPTURE EXACT`, selected GPU BLIT and started the VideoOut sampler. The log snapshot contains no completed segments yet. Live capture ranges, GPU copy timing and VideoOut cadence remain pending.
+
+## Completed PS5 run
+
+The agent recovered the complete four-segment DUSK log and two RESULTS images. The updated log SHA-256 is `583750180c799e3a449480d80ae108864a45bb065b18dc2cb3b6329ade02a84d`. All 1,304 measured captures have a corresponding generated submission ID in the logged ranges. The dedicated image-to-image copy averaged about 0.051 ms per capture across the three LSFG segments.
+
+| Segment | Duration | Submitted/s | VideoOut observed/s | Observed / submitted |
+|---|---:|---:|---:|---:|
+| LSFG | 19.591 s | 59.517 | 59.683 | 1164 / 1166 |
+| Originals only | 33.238 s | 29.996 | 29.985 | 996 / 997 |
+| LSFG | 23.298 s | 59.577 | 59.638 | 1385 / 1388 |
+| LSFG restart | 0.931 s | 57.980 | 60.221 | 52 / 54 |
+
+VideoOut observed 3,597 of 3,605 submissions, including 1,300 generated frames, with zero internal gaps and zero errors across 18,745 queries. All eight unobserved IDs were at the ends of segments. The two longer LSFG segments averaged 1.048 ms of compute time, close to the v0.24 DUSK baseline of 1.046 ms. The sub-second restart is listed separately. The result verifies the title-owned image handoff. Cross-process acquisition and HDMI remain unmeasured.
