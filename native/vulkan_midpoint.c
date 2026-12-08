@@ -283,7 +283,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     ufg_evidence_log(&evidence,trace_line);
                 }
                 display.flips=(UfgFlipTrace){0};
-                FILE *report=fopen("/data/ufg_PPSA99289_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99290_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -418,11 +418,11 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
             ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
-            ufg_frame_label(f[0].pixels,W,H,last_frame_id+1,"ORIGINAL");
+            ufg_frame_marker(f[0].pixels,W,H,last_frame_id+1,UFG_FRAME_ORIGINAL);
             if(fg_enabled){
                 ufg_hud_draw(f[2].pixels,W,H,&hud);
                 ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
-                ufg_frame_label(f[2].pixels,W,H,last_frame_id+2,lsfg?"LSFG":"SYNTHETIC");
+                ufg_frame_marker(f[2].pixels,W,H,last_frame_id+2,lsfg?UFG_FRAME_LSFG:UFG_FRAME_SYNTHETIC);
             }
             stats.overlay_seconds+=now_seconds()-before;
         }

@@ -19,16 +19,25 @@ int main(void){
     assert(pixels[1439*w+2559]==0);
     unsigned lit=0;for(unsigned y=65;y<93;y++)for(unsigned x=72;x<1000;x++)lit+=pixels[y*w+x]==0xffe6edf7;
     assert(lit>100);
-    const size_t label = (size_t)UFG_FRAME_LABEL_Y*w+UFG_FRAME_LABEL_X;
-    assert(pixels[label+5]==0xff121c2c);
-    ufg_frame_label(pixels,w,h,7,"ORIGINAL");
-    assert(pixels[label+5]==0xffe6edf7); /* O has a lit second column. */
-    const size_t last_digit = label+14*6*5;
-    assert(pixels[last_digit]==0xffe6edf7); /* 7 starts with a lit first column. */
+    s.final=0;
     ufg_hud_draw(pixels,w,h,&s);
-    assert(pixels[last_digit]==0xff121c2c);
-    ufg_frame_label(pixels,w,h,8,"LSFG");
-    assert(pixels[label]==0xffe6edf7 && pixels[label+5]==0xff121c2c);
+    const size_t label=61*w+UFG_FRAME_MARKER_X;
+    const size_t marker=UFG_FRAME_MARKER_Y*w+UFG_FRAME_MARKER_X;
+    const uint64_t id=UINT64_C(0x940CAFE0ABC90201);
+    for(unsigned kind=0;kind<=UFG_FRAME_SYNTHETIC;kind++){
+        ufg_frame_marker(pixels,w,h,id,(UfgFrameKind)kind);
+        assert(pixels[label]==0xff65dca9);
+        uint64_t decoded=0;
+        unsigned kind_decoded=0;
+        for(unsigned row=0;row<2;row++){
+            size_t base=marker+row*UFG_FRAME_CELL*w;
+            assert(pixels[base]==0xff000000 && pixels[base+UFG_FRAME_CELL]==0xffffffff);
+            kind_decoded|=(pixels[base+2*UFG_FRAME_CELL]==0xffffffff)<<row;
+            for(unsigned bit=0;bit<32;bit++)
+                decoded|=(uint64_t)(pixels[base+(3+bit)*UFG_FRAME_CELL]==0xffffffff)<<(row*32+bit);
+        }
+        assert(decoded==id && kind_decoded==kind);
+    }
     free(pixels);
     puts("UFG_OVERLAY_TEST_OK");return 0;
 }

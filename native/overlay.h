@@ -67,11 +67,22 @@ static double ufg_p95(const double *v,unsigned n){
     return sorted[(n*95+99)/100-1];
 }
 enum { UFG_HUD_X=48,UFG_HUD_Y=48,UFG_HUD_WIDTH=2200,UFG_HUD_HEIGHT=440 };
-enum { UFG_FRAME_LABEL_X=1300,UFG_FRAME_LABEL_Y=61 };
-static void ufg_frame_label(uint32_t *pixels,unsigned w,unsigned h,uint64_t id,const char *kind){
-    char label[32];
-    snprintf(label,sizeof(label),"%s %06" PRIu64,kind,id);
-    ufg_text(pixels,w,h,UFG_FRAME_LABEL_X,UFG_FRAME_LABEL_Y,5,label,0xffe6edf7);
+enum { UFG_FRAME_MARKER_X=1300,UFG_FRAME_MARKER_Y=106,UFG_FRAME_CELL=18 };
+typedef enum { UFG_FRAME_ORIGINAL,UFG_FRAME_LSFG,UFG_FRAME_SYNTHETIC } UfgFrameKind;
+static void ufg_frame_marker(uint32_t *pixels,unsigned w,unsigned h,uint64_t id,UfgFrameKind kind){
+    const uint32_t levels[]={0xff000000,0xffffffff};
+    for(unsigned row=0;row<2;row++){
+        const unsigned y=UFG_FRAME_MARKER_Y+row*UFG_FRAME_CELL;
+        /* Fixed black/white references followed by one type bit and 32 ID bits. */
+        for(unsigned col=0;col<35;col++){
+            unsigned bit;
+            if(col<2)bit=col;
+            else if(col==2)bit=((unsigned)kind>>row)&1u;
+            else bit=(unsigned)((id>>(32*row+col-3))&1u);
+            ufg_rect(pixels,w,h,UFG_FRAME_MARKER_X+col*UFG_FRAME_CELL,y,
+                     UFG_FRAME_CELL,UFG_FRAME_CELL,levels[bit]);
+        }
+    }
 }
 
 static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s){
@@ -79,7 +90,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.21 - READY":s->final==1?"PS5-UFG 0.21 - RESULTS":"PS5-UFG 0.21 - LIVE",white);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.22 - READY":s->final==1?"PS5-UFG 0.22 - RESULTS":"PS5-UFG 0.22 - LIVE",white);
     const char *backend="SYNTHETIC FG X2 / LSFG OFF";
     if(s->fg_bypass)backend="FG OFF / ORIGINAL FRAMES ONLY";
     else if(s->lsfg_live){
@@ -87,6 +98,8 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
         else backend=s->lsfg_gpu?"LSFG X2 / LIVE / GPU BLIT":"LSFG X2 / LIVE / CPU COPY";
     }
     ufg_text(pixels,w,h,72,106,4,backend,green);
+    if(!s->final)
+        ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,61,5,s->fg_bypass?"FG OFF":"FG ON",green);
     if(s->elapsed>0)
         snprintf(line,sizeof(line),"ORIGINAL SUB/S %.2f   FG SUB/S %.2f   TOTAL %.2f",
                  ufg_rate(s->real,s->elapsed),ufg_rate(s->generated,s->elapsed),ufg_rate(s->real+s->generated,s->elapsed));
