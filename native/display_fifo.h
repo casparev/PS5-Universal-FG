@@ -1,6 +1,9 @@
 /* Independent title-owned FIFO display path. No access to other applications. */
 #ifndef UFG_DISPLAY_H
 #define UFG_DISPLAY_H
+#ifdef UFG_NATIVE_TITLE
+#include "videoout_trace.h"
+#endif
 #define DISPLAY_MAX 16
 #define DTRY(x) do { VkResult r_=(x); if(r_!=VK_SUCCESS){fprintf(stderr,"UFG_DISPLAY_FAIL %s=%d\n",#x,r_);return 0;} } while(0)
 typedef struct {
@@ -13,6 +16,10 @@ typedef struct {
     VkFence fence;
     uint32_t count, refresh;
     uint64_t submitted;
+#ifdef UFG_NATIVE_TITLE
+    uint64_t queued_total;
+    UfgFlipTrace flips;
+#endif
 } UfgDisplay;
 
 static int display_surface(UfgDisplay *d,VkInstance instance,VkPhysicalDevice gpu,uint32_t width,uint32_t height){
@@ -91,6 +98,9 @@ static int display_init(UfgDisplay *d,VkPhysicalDevice gpu,VkDevice dev,uint32_t
 #include "lsfg_blit.h"
 static int display_frame_source(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,uint32_t w,uint32_t h,
                                 VkImage generated,const VkBufferImageCopy *hud,uint32_t hud_count){
+#ifdef UFG_NATIVE_TITLE
+    ufg_videoout_sample(&d->flips,d->queued_total);
+#endif
     uint32_t i=0;
     DTRY(vkAcquireNextImageKHR(dev,d->swap,UINT64_C(2000000000),d->acquired,0,&i));
     if(i>=d->count)return 0;
@@ -133,6 +143,10 @@ static int display_frame_source(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffe
        .swapchainCount=1,.pSwapchains=&d->swap,.pImageIndices=&i};
     DTRY(vkQueuePresentKHR(queue,&present));
     d->submitted++;
+#ifdef UFG_NATIVE_TITLE
+    d->queued_total++;
+    ufg_videoout_sample(&d->flips,d->queued_total);
+#endif
     return 1;
 }
 static int display_frame(UfgDisplay *d,VkDevice dev,VkQueue queue,VkBuffer src,uint32_t w,uint32_t h){

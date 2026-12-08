@@ -266,7 +266,24 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     fg_enabled?(lsfg?"O_L":"O_S"):"O");
                 fprintf(stderr,"%s\n",summary);
                 ufg_evidence_log(&evidence,summary);
-                FILE *report=fopen("/data/ufg_PPSA99288_performance.log","w");
+                ufg_videoout_sample(&display.flips,display.queued_total);
+                if(ufg_videoout_valid() && display.flips.last_observed){
+                    const UfgFlipTrace *f=&display.flips;
+                    char trace_line[300];
+                    snprintf(trace_line,sizeof(trace_line),
+                             "VIDEOOUT session=%" PRIu64 " observed_original=%" PRIu64
+                             " observed_generated=%" PRIu64 " unobserved=%" PRIu64 " last_frame_id=%" PRIu64
+                             " first_ordinal=%" PRIu64,
+                             session,f->originals,f->generated,display.submitted-f->originals-f->generated,
+                             first_frame_id+f->last_observed-f->first_ordinal,f->first_ordinal);
+                    ufg_evidence_log(&evidence,trace_line);
+                }else{
+                    char trace_line[96];
+                    snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
+                    ufg_evidence_log(&evidence,trace_line);
+                }
+                display.flips=(UfgFlipTrace){0};
+                FILE *report=fopen("/data/ufg_PPSA99289_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -295,6 +312,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 }
                 display.submitted=0;
                 first_frame_id=last_frame_id+1;
+                display.flips=(UfgFlipTrace){.first_ordinal=display.queued_total+1,.alternating=fg_enabled};
                 running=1;session++;last_hud=-1;
                 hud=ufg_snapshot(&stats,display.refresh,0);
                 fprintf(stderr,"UFG_CONTINUOUS_START session=%" PRIu64 "\n",session);

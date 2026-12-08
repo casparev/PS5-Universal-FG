@@ -24,6 +24,7 @@ flags=(-std=c11 -O2 -ffunction-sections -fdata-sections -fno-omit-frame-pointer
 "$cc" "${flags[@]}" -c "$root/native/vulkan_midpoint.c" -o "$out/midpoint.o"
 "$cc" "${flags[@]}" -c "$root/native/probe.c" -o "$out/probe.o"
 "$cc" "${flags[@]}" -c "$root/native/ps5/title_main.c" -o "$out/title_main.o"
+"$cc" "${flags[@]}" -c "$root/native/ps5/videoout_trace.c" -o "$out/videoout_trace.o"
 "$cc" "${flags[@]}" -c "$volk/volk.c" -o "$out/volk.o"
 "$cc" "${flags[@]}" -c "$template/ps5/src/platform.c" -o "$out/platform.o"
 glslangValidator -V "$root/native/shaders/midpoint.comp" -o "$out/midpoint.spv"
@@ -34,7 +35,7 @@ for format in rgba8 r8 rgba16f r32f fp16; do
     glslangValidator -V --target-env vulkan1.2 "${defines[@]}" "$root/native/shaders/lsfg_validation.comp" -o "$out/validation_$format.spv"
     spirv-val --target-env vulkan1.2 "$out/validation_$format.spv"
 done
-for object in validation midpoint probe title_main volk platform; do
+for object in validation midpoint probe title_main videoout_trace volk platform; do
     readelf -h "$out/$object.o"
     readelf -h "$out/$object.o" | grep -q 'REL (Relocatable file)'
 done

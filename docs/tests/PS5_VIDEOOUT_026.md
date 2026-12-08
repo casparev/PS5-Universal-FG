@@ -1,0 +1,7 @@
+# Test 026 — VideoOut trace
+
+PS5-UFG VideoOut Trace v0.21 is the separate title PPSA99289. Use the same CROSS, SQUARE and CIRCLE controls as v0.20. The agent retrieves the log and images from BFpilot. Feedback or a phone recording is optional.
+
+The linked diagnostic observes the pinned driver's successful flip arguments and queries the latest shown argument on the title's own VideoOut handle. The correspondence starts at ordinal 1 and includes READY and RESULTS submissions even though those are outside measured segments. A native submission failure or unexpected sequence disables the correspondence. Each segment reports distinct original and generated observations and the difference from successful queue submissions. That difference includes samples missed between queries and frames still pending at the segment boundary. HDMI and display FPS remain N/A.
+
+Compare an originals-only segment, LSFG x2 and another originals-only segment. Confirm that originals-only segments have zero generated observations, that generated observations appear with LSFG, and that observations plus unobserved frames equal successful submissions. Hardware verification is pending.
