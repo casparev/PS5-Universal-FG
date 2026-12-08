@@ -42,5 +42,19 @@ Across the logs, all 41 sampled generated outputs beat the repeat baseline.
 The longest session's last RGB MAE was 0.114961 versus 0.246810.
 
 The inspected RESULTS capture matched the longest segment. Evidence is
-under `build/v019-local/evidence`. No scene-cut event or NIGHT segment was
-present in the logs retrieved. Native cut behavior and scanout remain open.
+under `build/v019-local/evidence`. The initial logs covered DUSK.
+
+## NIGHT and live cut follow-up
+
+A subsequent PS5 log recorded three TRIANGLE scene cuts and four SQUARE
+toggles across eight segments. The cut sequence was DUSK → NIGHT → DUSK →
+NIGHT, and LSFG generated outputs in the new scene after each cut. The
+longest NIGHT segment recorded 305 originals and 305 generated frames at
+59.370 total submissions/s over 10.275 seconds, with 1.051 ms mean GPU time
+and GPU BLIT. The longest NIGHT originals-only segment reached 30.205
+submissions/s with zero generated frames. All 11 sampled outputs in the
+follow-up beat the repeat baseline.
+
+The recovered RESULTS image shows the NIGHT sign and the moving panel partly
+occluded by the post. It matches the final resumed LSFG segment. Actual
+scanout and the duration of the pause during a scene cut remain unmeasured.
