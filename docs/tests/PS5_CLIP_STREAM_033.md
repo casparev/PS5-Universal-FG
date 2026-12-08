@@ -42,3 +42,19 @@ BFpilot transfer and readback passed for all 32 title files and three inputs, wi
 ## v0.29 PS5 result
 
 Recovered `PPSA99297-1796749264-0.log` and two app-buffer RESULTS images. The log SHA-256 is `46ca5853cd2be1b57c1c0a1ab6c5678546df9c2cd1ba57abc9da0a38ec5c9698`. All four CLIP PC segments reported `operation=fcntl_setfl errno=13` (`EACCES`). Key validation, `socket` and `F_GETFL` succeeded before `F_SETFL` failed. Listener setup stopped before `bind`. The run recorded 2,758 fallback inputs, zero accepted packets and zero fresh or cached inputs. VideoOut observed 59.943 and 59.937 flips/s for the two LSFG segments, with no internal observation gaps or query errors. HDMI was unmeasured.
+
+## v0.30 socket change
+
+Revision `f10adee6e14ad89f0411e4d007473850f4fbd16a` requests `SOCK_NONBLOCK` when creating the listener and uses `MSG_DONTWAIT` on peer reads and acknowledgements. The pinned SDK provides both flags. The title still reports the first startup error and falls back to the clip if startup fails. On the host, 34 Python tests, six CTest checks, five CPU Vulkan shader cases and TCP loopback passed. Loopback covered a busy port, restart, eight acknowledgements, three rejected inputs and the fresh/cache/fallback counters. The PS5 gate remains `listening`, PC acknowledgements and fresh measured inputs.
+
+The WSL native link, private bundle and [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48113609572) passed. The archive in `build/v030-local/package` has SHA-256 `ce4986440a6ac15b7b6ab0f3ffd13f923b9aabc98d4c42a5bb1e5a5fdb175653`. BFpilot verified transfer and readback for 32 app files, nine directory modes, and three separate inputs.
+
+## v0.30 PS5 result
+
+Five launches reported `STREAM_START operation=listening errno=0`. During the first launch, the PC received and validated all 300 acknowledgements in 20.166 seconds (about 14.9/s). The console's protocol sends the acknowledgement after validating the token, sequence, phase and pixel bytes and storing the frame in its cache. The last periodic sample from the first launch recorded 598 original and 598 generated submissions after 20.036 seconds, about 59.7 submissions/s. Four subsequent launches started CLIP PC after the sender finished, two with LSFG and two with originals only. All four logs ended before the first periodic sample of that scene. None of the five CLIP PC segments contains a stop record, final input-source counts, final VideoOut trace or RESULTS image. The test verifies transport and cache acceptance. It leaves sustained operation without a sender, frame consumption by LSFG, and final flip cadence open. The existing klog endpoint refused a connection, so no additional runtime log was available.
+
+PC sender log SHA-256 `bc4baf6bbb9f90abb524b8890fef035eee444dfce9934cba479bff64732f30cc`. The first console log `PPSA99298-1796749674-0.log` has SHA-256 `fb9510d04efb23d35332cb3752362f808867d11b545f3c10d5d38fca54e13a6c`. The next two logs `PPSA99298-1796749717-0.log` and `PPSA99298-1796749735-0.log` have SHA-256 `8145dfc9b24f17129fa256e99235ece549199ef729a832066457a1d7f024a9d9` and `e7168597694f7ca727b82258031e8d793525b939fe959b9efd2891e1722d44c1`, respectively.
+
+Logs `PPSA99298-1796749819-0.log` and `PPSA99298-1796749837-0.log` have SHA-256 `142094423a2f624d5bcaa15e883cf8f746beb4a25521caafa277367286ab3fb5` and `c6249b81d5b72a626286c300d2717083429ba9ae2d88312c780079205127eb56`, respectively.
+
+The timing points to the no-peer or disconnect path as the next hypothesis. Use a readiness check with zero wait before `accept` and log periodic stream counters. Test the title with no sender, with an active sender and after the sender disconnects. Confirm a normal CIRCLE stop in each phase. Once stable, measure why the acknowledgement cadence fell below the 30/s target before changing the buffering protocol.
