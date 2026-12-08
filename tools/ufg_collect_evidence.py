@@ -99,6 +99,10 @@ def report_for(log, images):
     if captures:
         report.extend(["", "## Owned-image capture", ""])
         report.extend(f"- `{line}`" for line in captures)
+    stream = [line for line in content.decode("utf-8").splitlines() if line.startswith("STREAM ")]
+    if stream:
+        report.extend(["", "## PC stream", ""])
+        report.extend(f"- `{line}`" for line in stream)
     if images:
         report.extend(["", "## RESULTS images from the app buffer", ""])
         report.extend(f"- [{image.name}]({image.name})" for image in images)

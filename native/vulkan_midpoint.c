@@ -280,6 +280,17 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     fg_enabled?(lsfg?"O_L":"O_S"):"O");
                 fprintf(stderr,"%s\n",summary);
                 ufg_evidence_log(&evidence,summary);
+                if(lsfg && live_scene==2){
+                    const UfgStreamStats net=ufg_lsfg_stream_stats(lsfg);
+                    char stream_line[240];
+                    snprintf(stream_line,sizeof(stream_line),
+                             "STREAM session=%" PRIu64 " listening=%d received=%" PRIu64
+                             " rejected=%" PRIu64 " fresh_inputs=%" PRIu64 " cached_inputs=%" PRIu64
+                             " fallback=%" PRIu64,
+                             session,net.listening,net.received,net.rejected,
+                             net.fresh_inputs,net.cached_inputs,net.fallback);
+                    ufg_evidence_log(&evidence,stream_line);
+                }
                 if(lsfg && fg_enabled && stats.generated){
                     char capture_line[256];
                     snprintf(capture_line,sizeof(capture_line),
@@ -312,7 +323,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                FILE *report=fopen("/data/ufg_PPSA99295_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99296_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -341,6 +352,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     }
                 }
                 display.submitted=0;
+                if(lsfg && live_scene==2)ufg_lsfg_stream_reset(lsfg);
                 first_frame_id=last_frame_id+1;
                 ufg_videoout_begin(display.queued_total+1,fg_enabled);
                 running=1;session++;last_hud=-1;

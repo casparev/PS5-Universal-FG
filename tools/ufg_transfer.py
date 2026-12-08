@@ -16,6 +16,7 @@ from urllib.parse import quote, urlencode
 TITLE = re.compile(r"PPSA99[0-9]{3}")
 LIMIT = 128 * 1024 * 1024
 PARENT = "/data/homebrew"
+PS5_HOST = "192.168.1.15"
 # Filled by the private bundle builder; the repository copy stays generic.
 EXPECTED_TITLE = None
 EXPECTED_SHA256 = None
@@ -77,7 +78,7 @@ class BFpilot:
         self.timeout = timeout
 
     def request(self, method, path, body=None, ctype=None, missing=False, raw=False, max_bytes=None):
-        conn = http.client.HTTPConnection("192.168.1.15", self.port, timeout=self.timeout)
+        conn = http.client.HTTPConnection(PS5_HOST, self.port, timeout=self.timeout)
         try:
             headers = {"Content-Type": ctype} if ctype else {}
             conn.request(method, path, body=body, headers=headers)

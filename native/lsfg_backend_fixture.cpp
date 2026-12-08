@@ -4,6 +4,9 @@
 #include "lsfg_blit.h"
 #include "overlay.h"
 #include "lsfg_sha256.h"
+#ifdef UFG_NATIVE_TITLE
+#include "pc_clip_stream.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -170,6 +173,11 @@ struct Fixture {
     std::vector<uint32_t> clip;
     char clip_digest[65]{};
     bool use_clip=false;
+#ifdef UFG_NATIVE_TITLE
+    PcClipStream stream;
+    std::array<uint8_t,16> stream_token{};
+    bool token_loaded=false;
+#endif
     static constexpr int clip_width=320,clip_height=180,clip_phases=32,clip_scale=8;
     lsfg::Backend backend;
 
@@ -225,9 +233,15 @@ struct Fixture {
         std::memcpy(clip.data(),data.data()+8,pixels*4);
     }
 
-    void render(int offset,uint32_t *target) const {
+    void render(int offset,uint32_t *target,bool measured_stream=false) {
         if(use_clip){
             const auto *pixels=clip_frame(offset);
+#ifdef UFG_NATIVE_TITLE
+            const unsigned phase=static_cast<unsigned>(offset/4)%clip_phases;
+            if(const auto *received=stream.select(phase,measured_stream))pixels=received;
+#else
+            (void)measured_stream;
+#endif
             for(int y=0;y<clip_height;y++){
                 auto *row=target+size_t(y*clip_scale)*extent.width;
                 for(int x=0;x<clip_width;x++)
@@ -463,8 +477,8 @@ struct Fixture {
         std::puts("UFG_OWNED_CAPTURE_EXACT");
     }
 
-    bool frame(int offset,bool readback=true) {
-        render(offset,mapped);
+    bool frame(int offset,bool readback=true,bool measured_stream=false) {
+        render(offset,mapped,measured_stream);
         check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush");
         begin_commands();
         VkImage input=backend.FrameImage();
@@ -560,11 +574,14 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
         fixture.queue=queue;
         fixture.family=family;
         fixture.create_resources(shaders);
-        fixture.load_external_source("/data/ufg-lsfg/PPSA99295-source.rgba");
+        fixture.load_external_source("/data/ufg-lsfg/PPSA99296-source.rgba");
         fixture.enable_capture();
         run_sessions(fixture);
         std::vector<uint8_t>().swap(fixture.external_source);
-        fixture.load_clip("/data/ufg-lsfg/PPSA99295-clip.rgba");
+        fixture.load_clip("/data/ufg-lsfg/PPSA99296-clip.rgba");
+        std::ifstream token("/data/ufg-lsfg/PPSA99296-stream.key",std::ios::binary);
+        fixture.token_loaded=bool(token.read(reinterpret_cast<char*>(fixture.stream_token.data()),
+                                              fixture.stream_token.size())) && token.peek()==EOF;
         fixture.create_timing(bits,period);
         *result=live.release();
         return "PASS - EXTERNAL SOURCE / 4 OUTPUTS";
@@ -597,6 +614,10 @@ extern "C" int ufg_lsfg_live_scene(UfgLsfgLive* live,int scene) {
         auto& fixture=live->fixture;
         if(scene==2 && fixture.clip.empty())return 0;
         if(scene!=2)fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,scene==1);
+#ifdef UFG_NATIVE_TITLE
+        if(scene==2 && fixture.token_loaded)fixture.stream.start(fixture.stream_token,5946);
+        else fixture.stream.stop();
+#endif
         fixture.use_clip=scene==2;
         return 1;
     } catch (const std::exception& e) {
@@ -609,7 +630,10 @@ extern "C" int ufg_lsfg_live_original(UfgLsfgLive* live,int offset,uint32_t* ori
     try {
         auto& fixture=live->fixture;
         if (!fixture.live_scene) fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,false);
-        fixture.render(offset,original);
+#ifdef UFG_NATIVE_TITLE
+        if(fixture.use_clip)fixture.stream.poll(fixture.clip);
+#endif
+        fixture.render(offset,original,true);
         const size_t pixels=fixture.bytes()/sizeof(uint32_t);
         for (size_t i=0;i<pixels;++i) original[i]=bgra(original[i]);
         return 1;
@@ -623,7 +647,10 @@ extern "C" int ufg_lsfg_live_pair(UfgLsfgLive* live, int previous, int current, 
                                   uint32_t* original, uint32_t* generated, double* ms) {
     try {
         auto& fixture=live->fixture;
-        if (!fixture.frame(current,quality || generated)) throw std::runtime_error("generated frame missing");
+#ifdef UFG_NATIVE_TITLE
+        if(fixture.use_clip)fixture.stream.poll(fixture.clip);
+#endif
+        if (!fixture.frame(current,quality || generated,true)) throw std::runtime_error("generated frame missing");
         if (quality) *quality=fixture.compare(current,current-previous);
         fixture.render(previous,original);
         const size_t pixels=fixture.bytes()/sizeof(uint32_t);
@@ -650,6 +677,14 @@ extern "C" const char* ufg_lsfg_external_digest(UfgLsfgLive* live) {
 extern "C" const char* ufg_lsfg_clip_digest(UfgLsfgLive* live) {
     return live->fixture.clip_digest;
 }
+#ifdef UFG_NATIVE_TITLE
+extern "C" void ufg_lsfg_stream_reset(UfgLsfgLive* live) {
+    live->fixture.stream.reset_stats();
+}
+extern "C" UfgStreamStats ufg_lsfg_stream_stats(UfgLsfgLive* live) {
+    return live->fixture.stream.snapshot();
+}
+#endif
 
 extern "C" int ufg_lsfg_live_read_output(UfgLsfgLive* live,uint32_t* output) {
     try {
