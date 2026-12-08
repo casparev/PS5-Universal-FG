@@ -27,7 +27,7 @@ public:
         stop();
         token=key;
         listener=socket(AF_INET,SOCK_STREAM,0);
-        if(listener<0)return false;
+        if(listener<0)return startup_failed("socket");
         int reuse=1;
         sockaddr_in address{};
 #if defined(__PROSPERO__) || defined(__FreeBSD__)
@@ -36,15 +36,17 @@ public:
         address.sin_family=AF_INET;
         address.sin_addr.s_addr=htonl(INADDR_ANY);
         address.sin_port=htons(port);
-        if(!nonblocking(listener) ||
-           setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse))!=0 ||
-           bind(listener,reinterpret_cast<sockaddr*>(&address),sizeof(address))!=0 ||
-           listen(listener,1)!=0){
-            stop();
-            return false;
-        }
+        const int flags=fcntl(listener,F_GETFL,0);
+        if(flags<0)return startup_failed("fcntl_getfl");
+        if(fcntl(listener,F_SETFL,flags|O_NONBLOCK)<0)return startup_failed("fcntl_setfl");
+        if(setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse))!=0)
+            return startup_failed("setsockopt_reuseaddr");
+        if(bind(listener,reinterpret_cast<sockaddr*>(&address),sizeof(address))!=0)
+            return startup_failed("bind");
+        if(listen(listener,1)!=0)return startup_failed("listen");
         cache.resize(phases*pixels);
         packet.resize(header_bytes+frame_bytes);
+        startup={"listening",0};
         return true;
     }
 
@@ -54,9 +56,11 @@ public:
         listener=-1;
         ready=fresh=0;
         stats={};
+        startup={"inactive",0};
     }
 
     void reset_stats(){ stats={}; }
+    UfgStreamStartup startup_status() const { return startup; }
 
     UfgStreamStats snapshot() const {
         UfgStreamStats result=stats;
@@ -129,6 +133,12 @@ public:
     }
 
 private:
+    bool startup_failed(const char *operation){
+        const int error=errno;
+        stop();
+        startup={operation,error};
+        return false;
+    }
     static bool nonblocking(int fd){
         const int flags=fcntl(fd,F_GETFL,0);
         return flags>=0 && fcntl(fd,F_SETFL,flags|O_NONBLOCK)==0;
@@ -148,5 +158,6 @@ private:
     std::vector<uint32_t> cache;
     std::vector<uint8_t> packet;
     UfgStreamStats stats{};
+    UfgStreamStartup startup{"inactive",0};
 };
 #endif

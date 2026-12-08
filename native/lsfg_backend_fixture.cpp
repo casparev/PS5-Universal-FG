@@ -176,7 +176,7 @@ struct Fixture {
 #ifdef UFG_NATIVE_TITLE
     PcClipStream stream;
     std::array<uint8_t,16> stream_token{};
-    bool token_loaded=false;
+    UfgStreamStartup stream_startup{"inactive",0};
 #endif
     static constexpr int clip_width=320,clip_height=180,clip_phases=32,clip_scale=8;
     lsfg::Backend backend;
@@ -574,14 +574,11 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
         fixture.queue=queue;
         fixture.family=family;
         fixture.create_resources(shaders);
-        fixture.load_external_source("/data/ufg-lsfg/PPSA99296-source.rgba");
+        fixture.load_external_source("/data/ufg-lsfg/PPSA99297-source.rgba");
         fixture.enable_capture();
         run_sessions(fixture);
         std::vector<uint8_t>().swap(fixture.external_source);
-        fixture.load_clip("/data/ufg-lsfg/PPSA99296-clip.rgba");
-        std::ifstream token("/data/ufg-lsfg/PPSA99296-stream.key",std::ios::binary);
-        fixture.token_loaded=bool(token.read(reinterpret_cast<char*>(fixture.stream_token.data()),
-                                              fixture.stream_token.size())) && token.peek()==EOF;
+        fixture.load_clip("/data/ufg-lsfg/PPSA99297-clip.rgba");
         fixture.create_timing(bits,period);
         *result=live.release();
         return "PASS - EXTERNAL SOURCE / 4 OUTPUTS";
@@ -615,8 +612,28 @@ extern "C" int ufg_lsfg_live_scene(UfgLsfgLive* live,int scene) {
         if(scene==2 && fixture.clip.empty())return 0;
         if(scene!=2)fixture.live_scene=std::make_unique<LiveScene>(fixture.extent,scene==1);
 #ifdef UFG_NATIVE_TITLE
-        if(scene==2 && fixture.token_loaded)fixture.stream.start(fixture.stream_token,5946);
-        else fixture.stream.stop();
+        fixture.stream.stop();
+        fixture.stream_startup={"inactive",0};
+        if(scene==2){
+            FILE *key=std::fopen("/data/ufg-lsfg/PPSA99297-stream.key","rb");
+            if(!key){
+                fixture.stream_startup={"key_open",errno};
+            }else{
+                errno=0;
+                const size_t size=std::fread(fixture.stream_token.data(),1,fixture.stream_token.size(),key);
+                const int extra=size==fixture.stream_token.size()?std::fgetc(key):EOF;
+                const int error=errno;
+                const bool read_failed=std::ferror(key)!=0;
+                std::fclose(key);
+                if(read_failed)fixture.stream_startup={"key_read",error};
+                else if(size!=fixture.stream_token.size() || extra!=EOF)
+                    fixture.stream_startup={"key_size",0};
+                else{
+                    fixture.stream.start(fixture.stream_token,5946);
+                    fixture.stream_startup=fixture.stream.startup_status();
+                }
+            }
+        }
 #endif
         fixture.use_clip=scene==2;
         return 1;
@@ -683,6 +700,15 @@ extern "C" void ufg_lsfg_stream_reset(UfgLsfgLive* live) {
 }
 extern "C" UfgStreamStats ufg_lsfg_stream_stats(UfgLsfgLive* live) {
     return live->fixture.stream.snapshot();
+}
+
+extern "C" UfgStreamStartup ufg_lsfg_stream_startup(UfgLsfgLive* live) {
+#ifdef UFG_NATIVE_TITLE
+    return live->fixture.stream_startup;
+#else
+    (void)live;
+    return {"inactive",0};
+#endif
 }
 #endif
 

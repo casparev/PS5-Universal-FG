@@ -48,9 +48,9 @@ def transmit(connection, key, image, count, fps):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    source = Path("build/v028-local/source")
-    parser.add_argument("--clip", type=Path, default=source/"PPSA99296-clip.rgba")
-    parser.add_argument("--key", type=Path, default=source/"PPSA99296-stream.key")
+    source = Path("build/v029-local/source")
+    parser.add_argument("--clip", type=Path, default=source/"PPSA99297-clip.rgba")
+    parser.add_argument("--key", type=Path, default=source/"PPSA99297-stream.key")
     parser.add_argument("--host", default=PS5_HOST)
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--wait", type=float, default=90)

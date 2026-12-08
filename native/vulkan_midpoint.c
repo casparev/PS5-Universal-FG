@@ -323,7 +323,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                FILE *report=fopen("/data/ufg_PPSA99296_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99297_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -363,6 +363,12 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                 snprintf(line,sizeof(line),"START session=%" PRIu64 " mode=%s scene=%s next_frame_id=%" PRIu64,
                          session,fg_enabled?(lsfg?"LSFG":"SYNTHETIC"):"ORIGINAL_ONLY",scene_names[live_scene],first_frame_id);
                 ufg_evidence_log(&evidence,line);
+                if(lsfg && live_scene==2){
+                    const UfgStreamStartup network=ufg_lsfg_stream_startup(lsfg);
+                    snprintf(line,sizeof(line),"STREAM_START session=%" PRIu64 " operation=%s errno=%d",
+                             session,network.operation,network.error);
+                    ufg_evidence_log(&evidence,line);
+                }
                 next_log=5;
                 start=now_seconds();
             }

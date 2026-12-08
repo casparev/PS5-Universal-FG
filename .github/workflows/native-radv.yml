@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      UFG_TEST_TITLE: PPSA99296
+      UFG_TEST_TITLE: PPSA99297
     steps:
       - uses: actions/checkout@v4
       - name: Verify automatic transfer against simulated BFpilot
@@ -76,7 +76,7 @@ jobs:
           bash tools/bundle_native_private_test.sh "$RUNNER_TEMP" "build/native-staging/$UFG_TEST_TITLE" build/private-test
       - uses: actions/upload-artifact@v4
         with:
-          name: PS5-UFG-clip-stream-v028-UNTESTED
+          name: PS5-UFG-clip-stream-v029-UNTESTED
           path: |
             build/private-test/PS5-UFG-${{ env.UFG_TEST_TITLE }}.zip
             build/private-test/PS5-UFG-corresponding-source.tar.gz

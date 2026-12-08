@@ -28,3 +28,7 @@ BFpilot recovered the console log `PPSA99296-1796748116-0.log` and two app-buffe
 The four CLIP PC segments had zero internal VideoOut sampling gaps and zero query errors. All 29 sampled LSFG outputs beat the repeat baseline. The final stop was recorded as CIRCLE. HDMI remains unmeasured.
 
 The scene transition confirms that the clip loaded. The current native log cannot distinguish failure to read the 16-byte key from failure of `socket`, nonblocking configuration, `setsockopt`, `bind` or `listen`. Instrument the key-read outcome and first failing operation with its error code while keeping the key private. The next console gate is `listening=1`, a PC acknowledgement, and a matching fresh input recorded in a measured segment.
+
+## Follow-up diagnostic build
+
+BFpilot still reports the v0.28 key as a regular 16-byte file with mode `0644`. That checks the deployed file from BFpilot's process. v0.29 (`PPSA99297`) reads its own key when entering CLIP PC and persists `STREAM_START` immediately. It reports `key_open`, `key_read`, `key_size`, `socket`, `fcntl_getfl`, `fcntl_setfl`, `setsockopt_reuseaddr`, `bind`, `listen`, or `listening`, with the error number captured before cleanup. The report contains no key bytes. The clip remains the fallback if startup fails.

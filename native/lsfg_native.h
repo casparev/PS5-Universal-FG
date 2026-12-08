@@ -15,6 +15,10 @@ typedef struct {
     uint64_t received,rejected,fresh_inputs,cached_inputs,fallback;
     int listening;
 } UfgStreamStats;
+typedef struct {
+    const char *operation;
+    int error;
+} UfgStreamStartup;
 int ufg_lsfg_live_pair(UfgLsfgLive *, int previous, int current, UfgLsfgQuality *,
                       uint32_t *original, uint32_t *generated, double *ms);
 VkImage ufg_lsfg_live_output(UfgLsfgLive *);
@@ -23,6 +27,7 @@ const char *ufg_lsfg_external_digest(UfgLsfgLive *);
 const char *ufg_lsfg_clip_digest(UfgLsfgLive *);
 void ufg_lsfg_stream_reset(UfgLsfgLive *);
 UfgStreamStats ufg_lsfg_stream_stats(UfgLsfgLive *);
+UfgStreamStartup ufg_lsfg_stream_startup(UfgLsfgLive *);
 int ufg_lsfg_live_read_output(UfgLsfgLive *,uint32_t *output);
 void ufg_lsfg_live_close(UfgLsfgLive *);
 #ifdef __cplusplus
