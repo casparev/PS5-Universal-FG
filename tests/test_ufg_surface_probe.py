@@ -5,7 +5,7 @@ import zlib
 
 from tools.ufg_capture_marker import WIDTH
 from tools.ufg_surface_probe import (
-    X, Y, CELL, COLS, ROWS, analyze, asset_png, compare, decode_surface, marker_rows,
+    X, Y, CELL, COLS, ROWS, analyze, asset_png, attach_timestamps, compare, decode_surface, marker_rows,
 )
 from test_ufg_capture_marker import fixture
 
@@ -50,6 +50,35 @@ class SurfaceTests(unittest.TestCase):
         partial = report(fixture(11), b"x")
         self.assertFalse(partial["valid"])
         self.assertEqual(compare(partial, display, calibration)["verdict"], "INSUFFICIENT_EVIDENCE")
+
+    def test_disjoint_or_reordered_original_ids_are_inconclusive(self):
+        clean = report(fixture(11), fixture(12))
+        calibration = report(tagged(1, 42), tagged(2, 42))
+        wrong_interval = report(tagged(21, 42), tagged(22, 42))
+        result = compare(clean, wrong_interval, calibration)
+        self.assertEqual(result["verdict"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(result["shared_source_ids"], 0)
+        partial = report(tagged(12, 42), tagged(13, 42))
+        self.assertEqual(compare(clean, partial, calibration)["verdict"], "INSUFFICIENT_EVIDENCE")
+        reverse = report(tagged(12, 42), tagged(11, 42))
+        self.assertEqual(compare(clean, reverse, calibration)["verdict"], "INSUFFICIENT_EVIDENCE")
+        repeated = report(tagged(11, 42), tagged(11, 42), tagged(12, 42))
+        self.assertEqual(compare(clean, repeated, calibration)["verdict"],
+                         "NO_MARKER_DETECTED_IN_SUPPLIED_FRAMES")
+
+    def test_pts_measure_observed_transitions_not_refresh(self):
+        result = report(tagged(11, 41), tagged(11, 42), tagged(12, 42))
+        def probe(*values):
+            return {"frames": [{"best_effort_timestamp_time": t} for t in values]}
+        for invalid in (probe(0, .02), probe(0, .02, .02), probe(0, .02, "nan")):
+            with self.assertRaises(ValueError):
+                attach_timestamps(result, invalid)
+        attach_timestamps(result, probe(0, .02, .04))
+        timing = result["clip_timing"]
+        self.assertEqual(timing["decoded_frames_per_clip_second"], 50)
+        self.assertEqual(timing["observed_adjacent_surface_transitions"], 1)
+        self.assertEqual(timing["observed_adjacent_surface_transitions_per_clip_second"], 25)
+        self.assertIsNone(timing["physical_refresh_hz"])
 
     def test_asset_png_matches_pattern(self):
         png = asset_png(42)

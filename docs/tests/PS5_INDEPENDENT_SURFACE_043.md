@@ -72,3 +72,32 @@ Source research remains parallel: native recording/SceAvCapture, title-bound
 live capture, documented resource ownership and timing. Stream8 remains
 blocked pending compatible authorized setup. No speculative process access
 or renderer modifications. No retries of PSCapture or posix_spawn.
+
+## Evidence alignment and cadence (second increment)
+
+Initial commit 2e6db9a7535d45d7004d82ec30cfb64ee97a30bd passed both
+host and PS5 diagnostic jobs:
+https://github.com/casparev/PS5-Universal-FG/actions/runs/48173112180
+This is not a native surface build or hardware result.
+
+The negative comparison now requires at least two common original IDs,
+>=95% common-ID coverage in both clips, >=95% of common original IDs
+observed with the surface marker in the display clip, and no backwards
+source-ID steps. This rejects disjoint and reordered clips, and tolerates
+different duplication rates. An exact common ID is not a global timestamp:
+the operator must verify the same completed source session, not merely
+similar ID ranges from different launches. These strict thresholds can
+return insufficient even for valid captures; never loosen them to force a
+PASS. Repeat only to correct the identified evidence gap.
+
+Optional --capture-pts, --display-pts and --calibration-pts accept ffprobe
+per-frame best-effort timestamps from the same clips. They report decoded
+cadence and adjacent readable surface-ID transitions, not physical refresh.
+Repeated IDs do not count as transitions; unreadable intervening frames
+do not create a counted transition. Use actual TV recording for independent
+display evidence, and calibrate geometry before applying the fixed decoder.
+For 043-C, consecutive unique IDs are needed for meaningful transition
+measurements. This tool is not a high-speed camera calibration system.
+
+Remaining blocking issue is the real independent surface, not more marker
+features. No extra native test or payload is authorized by this increment.
