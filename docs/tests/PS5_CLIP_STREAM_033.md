@@ -38,3 +38,7 @@ Source revision `4a33acaeba4f79f7c4a0c4728ec41f8007a7ac5a` passed all 34 Python 
 WSL reused RADV at pinned revision `1ba9874f478657ccf6da72ce55f0260164cc0bd0`, passed the native link and staging checks, and verified the app ZIP and corresponding source checksums. The ZIP is in `build/v029-local/package`, SHA-256 `59732c55990b20168be1607d22b0f13461a4e6aba7f8a07b370cb52d89630042`.
 
 BFpilot transfer and readback passed for all 32 title files and three inputs, with verified modes for those files and nine app directories. Registration and launch are manual. The next console check reads `STREAM_START` from a newly started CLIP PC segment and correlates it with the PC sender acknowledgements.
+
+## v0.29 PS5 result
+
+Recovered `PPSA99297-1796749264-0.log` and two app-buffer RESULTS images. The log SHA-256 is `46ca5853cd2be1b57c1c0a1ab6c5678546df9c2cd1ba57abc9da0a38ec5c9698`. All four CLIP PC segments reported `operation=fcntl_setfl errno=13` (`EACCES`). Key validation, `socket` and `F_GETFL` succeeded before `F_SETFL` failed. Listener setup stopped before `bind`. The run recorded 2,758 fallback inputs, zero accepted packets and zero fresh or cached inputs. VideoOut observed 59.943 and 59.937 flips/s for the two LSFG segments, with no internal observation gaps or query errors. HDMI was unmeasured.
