@@ -5,7 +5,6 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
-#include <fcntl.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -26,8 +25,8 @@ public:
     bool start(const std::array<uint8_t,16>& key,uint16_t port){
         stop();
         token=key;
-        listener=socket(AF_INET,SOCK_STREAM,0);
-        if(listener<0)return startup_failed("socket");
+        listener=socket(AF_INET,SOCK_STREAM|SOCK_NONBLOCK,0);
+        if(listener<0)return startup_failed("socket_nonblock");
         int reuse=1;
         sockaddr_in address{};
 #if defined(__PROSPERO__) || defined(__FreeBSD__)
@@ -36,9 +35,6 @@ public:
         address.sin_family=AF_INET;
         address.sin_addr.s_addr=htonl(INADDR_ANY);
         address.sin_port=htons(port);
-        const int flags=fcntl(listener,F_GETFL,0);
-        if(flags<0)return startup_failed("fcntl_getfl");
-        if(fcntl(listener,F_SETFL,flags|O_NONBLOCK)<0)return startup_failed("fcntl_setfl");
         if(setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse))!=0)
             return startup_failed("setsockopt_reuseaddr");
         if(bind(listener,reinterpret_cast<sockaddr*>(&address),sizeof(address))!=0)
@@ -74,10 +70,9 @@ public:
         if(peer<0){
             peer=accept(listener,nullptr,nullptr);
             if(peer<0)return;
-            if(!nonblocking(peer)){ disconnect(); return; }
         }
         for(unsigned attempt=0;attempt<8;attempt++){
-            const auto count=recv(peer,packet.data()+used,packet.size()-used,0);
+            const auto count=recv(peer,packet.data()+used,packet.size()-used,MSG_DONTWAIT);
             if(count==0){ disconnect(); return; }
             if(count<0){
                 if(errno==EAGAIN || errno==EWOULDBLOCK){
@@ -112,7 +107,7 @@ public:
                 stats.received++;
                 used=0;
                 const uint32_t ack=htonl(serial);
-                if(send(peer,&ack,sizeof(ack),MSG_NOSIGNAL)!=sizeof(ack))disconnect();
+                if(send(peer,&ack,sizeof(ack),MSG_DONTWAIT|MSG_NOSIGNAL)!=sizeof(ack))disconnect();
                 return;
             }
         }
@@ -138,10 +133,6 @@ private:
         stop();
         startup={operation,error};
         return false;
-    }
-    static bool nonblocking(int fd){
-        const int flags=fcntl(fd,F_GETFL,0);
-        return flags>=0 && fcntl(fd,F_SETFL,flags|O_NONBLOCK)==0;
     }
     void disconnect(){
         if(peer>=0)close(peer);
