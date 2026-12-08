@@ -13,6 +13,6 @@ The test verifies CPU frame handoff and bounded backpressure. GPU image sharing,
 
 ## Next tests
 
-1. Use a renderer we control to export numbered originals, then show them in a consumer with its own window. Verify presentation order and count drops separately from submissions.
+1. Completed on Windows. See [Test 024](PS5_WINDOW_PRESENT_024.md) for the numbered frames verified in the consumer's window.
 2. In the owned PS5 homebrew, validate completed flips against submitted original and generated frame IDs. Keep the existing live A/B control and record the displayed sequence using independent evidence where available.
 3. Keep independent PS5 capture and presentation on hold until supported interfaces are identified for both game-frame access and a separately owned presentation target that can coexist with the foreground title.

@@ -1,6 +1,7 @@
 """Cooperative two-process frame handoff on the host."""
 import multiprocessing
 import struct
+import sys
 import time
 import unittest
 
@@ -51,7 +52,13 @@ def produce(conn):
 
 
 class CooperativeHandoff(unittest.TestCase):
+    verify_window = False
+
     def run_handoff(self, receive_delay):
+        window = None
+        if self.verify_window:
+            window = WindowsFrameWindow()
+            self.addCleanup(window.close)
         context = multiprocessing.get_context("spawn")
         conn, producer_conn = context.Pipe()
         with conn, producer_conn:
@@ -69,10 +76,13 @@ class CooperativeHandoff(unittest.TestCase):
                         break
                     self.assertEqual(kind, b"F")
                     self.assertLess(sequence, FRAMES)
-                    self.assertEqual(record[HEADER.size:], pixels(sequence))
+                    rgba = record[HEADER.size:]
+                    self.assertEqual(rgba, pixels(sequence))
                     if frames:
                         self.assertGreater(sequence, frames[-1][0])
                         self.assertGreater(timestamp, frames[-1][1])
+                    if window is not None:
+                        window.show(self, sequence, rgba)
                     frames.append((sequence, timestamp))
                     if receive_delay:
                         time.sleep(receive_delay)
@@ -82,8 +92,12 @@ class CooperativeHandoff(unittest.TestCase):
                 self.assertEqual(produced, FRAMES)
                 self.assertEqual(produced, len(frames) + dropped)
                 self.assertEqual(frames[0][0], 0)
-                print(f"pipe delay={receive_delay:.3f}s produced={produced} "
+                sink = "window" if window is not None else "pipe"
+                print(f"{sink} delay={receive_delay:.3f}s produced={produced} "
                       f"received={len(frames)} dropped={dropped}", flush=True)
+                if window is not None:
+                    print("client surface sequence:", *(sequence for sequence, _ in frames),
+                          flush=True)
                 return frames, dropped
             finally:
                 if worker.is_alive():
@@ -102,5 +116,69 @@ class CooperativeHandoff(unittest.TestCase):
         self.assertGreaterEqual(frames[-1][0], FRAMES - 4)
 
 
+class WindowsFrameWindow:
+    """Draw to an owned window and sample its client surface via GDI."""
+
+    scale = 4
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+        import tkinter as tk
+
+        self.user32 = ctypes.windll.user32
+        self.user32.GetDC.argtypes = [wintypes.HWND]
+        self.user32.GetDC.restype = wintypes.HDC
+        self.user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+        self.get_pixel = ctypes.windll.gdi32.GetPixel
+        self.get_pixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+        self.get_pixel.restype = wintypes.DWORD
+
+        self.root = tk.Tk()
+        self.root.title("PS5-UFG — Windows frame presentation test")
+        self.root.resizable(False, False)
+        self.image = tk.Label(self.root, borderwidth=0, highlightthickness=0)
+        self.image.pack()
+        self.caption = tk.Label(self.root, width=30)
+        self.caption.pack()
+        self.photo_image = tk.PhotoImage
+        # Map and size the window before the producer starts the timed run.
+        self.photo = self.photo_image(width=WIDTH * self.scale, height=HEIGHT * self.scale)
+        self.image.configure(image=self.photo)
+        self.root.update()
+
+    def show(self, test, sequence, rgba):
+        rgb = bytearray(WIDTH * HEIGHT * 3)
+        for channel in range(3):
+            rgb[channel::3] = rgba[channel::4]
+        ppm = f"P6\n{WIDTH} {HEIGHT}\n255\n".encode() + rgb
+        source = self.photo_image(data=ppm, format="PPM")
+        self.photo = source.zoom(self.scale)
+        self.image.configure(image=self.photo)
+        self.caption.configure(text=f"Frame {sequence:02d}")
+        self.root.update()
+        test.assertTrue(self.image.winfo_viewable())
+
+        hwnd = self.image.winfo_id()
+        dc = self.user32.GetDC(hwnd)
+        test.assertTrue(dc, "could not read the window client surface")
+        try:
+            for x, y in ((5, 5), (WIDTH - 6, HEIGHT - 6)):
+                offset = (y * WIDTH + x) * 4
+                expected = int.from_bytes(rgba[offset:offset + 3], "little")
+                actual = self.get_pixel(dc, x * self.scale + 1, y * self.scale + 1)
+                test.assertEqual(actual, expected, f"frame {sequence}, pixel ({x}, {y})")
+        finally:
+            self.user32.ReleaseDC(hwnd, dc)
+
+    def close(self):
+        self.root.destroy()
+
+
 if __name__ == "__main__":
+    if "--window" in sys.argv:
+        if sys.platform != "win32":
+            sys.exit("--window requires a Windows desktop")
+        sys.argv.remove("--window")
+        CooperativeHandoff.verify_window = True
     unittest.main()
