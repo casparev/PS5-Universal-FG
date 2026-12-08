@@ -1,7 +1,9 @@
 import io
 import unittest
 
-from tools.ufg_capture_marker import MarkerStats, compare_feedback, compare_session, decode_marker, report_nv12
+from tools.ufg_capture_marker import (
+    MarkerStats, attach_clip_timestamps, compare_feedback, compare_session, decode_marker, report_nv12,
+)
 
 
 def fixture(frame_id, kind=0, black=16, white=235):
@@ -20,6 +22,25 @@ def fixture(frame_id, kind=0, black=16, white=235):
 
 
 class MarkerTests(unittest.TestCase):
+    def test_clip_timestamps_keep_the_index_of_unreadable_frames(self):
+        frames = fixture(11) + bytes(len(fixture(1))) + fixture(11) + fixture(12)
+        report = report_nv12(io.BytesIO(frames))
+
+        def probe(*values):
+            return {"frames": [{"best_effort_timestamp_time": value} for value in values]}
+
+        for invalid in (probe("0", "0.01"), probe("0", "0.01", "0.01", "0.10"),
+                        probe("0", "N/A", "0.03", "0.10")):
+            with self.assertRaises(ValueError):
+                attach_clip_timestamps(report, invalid)
+
+        attach_clip_timestamps(report, probe("0", "0.01", "0.03", "0.10"))
+        self.assertEqual(report["decoded_frames_per_clip_second"], 30)
+        marker = report["source_marker"]
+        self.assertEqual([frame["clip_pts_seconds"] for frame in marker["records"]], [0, 0.03, 0.10])
+        self.assertEqual(marker["observed_original_advances_per_clip_second"], 10)
+        self.assertIsNone(marker["observed_original_advances_per_second"])
+
     def test_nv12_report_counts_frames_without_inventing_timing(self):
         capture = fixture(11) + fixture(12)
         result = report_nv12(io.BytesIO(capture))

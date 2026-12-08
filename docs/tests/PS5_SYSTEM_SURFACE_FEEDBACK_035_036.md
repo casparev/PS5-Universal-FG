@@ -21,6 +21,16 @@ Each JSON report uses `complete_wire_frames`, `transport_valid` and `source_mark
 
 When using exported video, isolate the same interval on both sides and decode it to tightly packed 1920×1080 NV12, preserving the full marker geometry. Strip padding only after confirming the layout. Generate each input report with `python -m tools.ufg_capture_marker --nv12 capture.nv12 > capture-markers.json` and the same command for the display file. The importer keeps a zero-based frame index and flags an empty input or partial final frame. Raw NV12 has no timestamps. Retain the original clips and their presentation timestamps separately for alignment and cadence. Raw frame geometry must be verified before analysis because the format carries no dimension metadata.
 
+For a clip already trimmed to the intended interval and with the verified full-frame geometry, use the same video stream for both commands. The passthrough frame mode preserves each decoded frame instead of converting the cadence to a constant frame rate. [FFmpeg frame modes](https://ffmpeg.org/ffmpeg.html) · [ffprobe per-frame reporting](https://ffmpeg.org/ffprobe.html)
+
+```text
+ffmpeg -i capture.mp4 -map 0:v:0 -vf scale=1920:1080 -pix_fmt nv12 -fps_mode passthrough -f rawvideo capture.nv12
+ffprobe -v error -select_streams v:0 -show_frames -show_entries frame=best_effort_timestamp_time -of json capture.mp4 > capture-pts.json
+python -m tools.ufg_capture_marker --nv12 capture.nv12 --ffprobe-frames capture-pts.json > capture-markers.json
+```
+
+The importer requires one finite, strictly increasing timestamp per complete decoded frame. It keeps marker records at their original frame indices even when some markers are unreadable. It reports decoded frames and observed original-ID advances separately per second of clip time. Timestamps from different recordings still need a shared event to establish the common interval. The rates do not measure transport arrival, producer simulation or scanout.
+
 ## Critical question
 
 Can an image surface coexist with the independently rendering owned

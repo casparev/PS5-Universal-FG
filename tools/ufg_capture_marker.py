@@ -1,6 +1,7 @@
 """Decode the existing v0.22 owned-title marker from 1080p NV12 luma."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 WIDTH, HEIGHT = 1920, 1080
@@ -100,6 +101,33 @@ def report_nv12(stream):
     }
 
 
+def attach_clip_timestamps(report, probe):
+    """Associate ffprobe frame timestamps by index after checking the whole clip."""
+    frames = probe.get("frames") if isinstance(probe, dict) else None
+    if (not report["transport_valid"] or not isinstance(frames, list)
+            or len(frames) != report["complete_wire_frames"]):
+        raise ValueError("timestamp count must match a complete NV12 file")
+    try:
+        timestamps = [float(frame["best_effort_timestamp_time"]) for frame in frames]
+    except (TypeError, KeyError, ValueError) as exc:
+        raise ValueError("each video frame needs a best-effort timestamp in seconds") from exc
+    span = timestamps[-1] - timestamps[0]
+    if (not all(math.isfinite(value) for value in timestamps) or not math.isfinite(span)
+            or any(later <= earlier for earlier, later in zip(timestamps, timestamps[1:]))):
+        raise ValueError("video timestamps must be finite and strictly increasing")
+
+    marker = report["source_marker"]
+    for record in marker["records"]:
+        record["clip_pts_seconds"] = timestamps[record["wire_sequence"]]
+    originals = [record for record in marker["records"] if record["kind"] == "original"]
+    original_span = originals[-1]["clip_pts_seconds"] - originals[0]["clip_pts_seconds"] if originals else 0
+    advances = sum(later["frame_id"] > earlier["frame_id"] for earlier, later in zip(originals, originals[1:]))
+    marker["observed_original_advances_per_clip_second"] = (
+        advances / original_span if original_span > 0 and not marker["backward_original_ids"] else None
+    )
+    report["decoded_frames_per_clip_second"] = (len(timestamps) - 1) / span if span > 0 else None
+
+
 def compare_session(report, log_text, session):
     """Correlate captured IDs with one completed originals-only source segment."""
     marker = report.get("source_marker", {})
@@ -137,6 +165,7 @@ def compare_session(report, log_text, session):
         "missing_within_observed_range": (distinct[-1] - distinct[0] + 1 - len(distinct)
                                           if distinct else None),
         "observed_original_advances_per_second": marker.get("observed_original_advances_per_second"),
+        "observed_original_advances_per_clip_second": marker.get("observed_original_advances_per_clip_second"),
         "id_correlation": "CONSISTENT" if consistent else "INSUFFICIENT_OR_INCONSISTENT",
         "hardware_capture_gate": "REQUIRES_VISUAL_AND_CADENCE_REVIEW",
         "hdmi_scanout": "N/A",
@@ -181,16 +210,21 @@ def main():
     mode.add_argument("--source-log", type=Path)
     mode.add_argument("--output-report", type=Path)
     mode.add_argument("--nv12", type=Path, help="local tightly packed 1920x1080 NV12 file")
+    parser.add_argument("--ffprobe-frames", type=Path, help="per-frame timestamp JSON for the same clip")
     parser.add_argument("--session", type=int)
     args = parser.parse_args()
     if (args.source_log is None) != (args.session is None):
         parser.error("--source-log and --session must be supplied together")
     if (args.report is None) == (args.nv12 is None):
         parser.error("provide --report for comparison modes or use --nv12 alone")
+    if args.ffprobe_frames and not args.nv12:
+        parser.error("--ffprobe-frames requires --nv12")
     try:
         if args.nv12:
             with args.nv12.open("rb") as stream:
                 result = report_nv12(stream)
+            if args.ffprobe_frames:
+                attach_clip_timestamps(result, json.loads(args.ffprobe_frames.read_text(encoding="utf-8-sig")))
             print(json.dumps(result, indent=2))
             return 0 if result["transport_valid"] else 2
         report = json.loads(args.report.read_text(encoding="utf-8"))
