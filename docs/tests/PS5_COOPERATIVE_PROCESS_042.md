@@ -10,7 +10,7 @@ The probe writes a fresh `PPSA99300-*.log` under `/data/ufg-lsfg` and flushes ea
 - `fail` gives the operation and numeric error. Keep partial records and stop after the first hardware run if launch fails.
 - A pass qualifies the process and endpoint prerequisites for a later broker frame-page and presentation test. Access to images from other titles remains open.
 
-Title ID `PPSA99300`, app version `01.000.032`. Hardware result pending.
+Title ID `PPSA99300`, app version `01.000.032`. Hardware result **FAIL** at the process launch gate on the owner's console.
 
 ## PC checks
 
@@ -19,3 +19,9 @@ Source revision `2fb7b8de2ec05fc0c7cb945f32f96e08147028bb`. The 50 Python tests 
 The private bundle passed archive integrity, executable-mode and version-bound installer checks. The PC ZIP in `build/v032-local/package` has SHA-256 `740a85212ccb8915079939b7924cd2b1ed8f1a7f2c4b208b5c8e05803d71f06f`. The separately retained corresponding-source archive has SHA-256 `292febdfd15284e45dc2901e10a25fa938c66569ed39b355c994ad6c7fe4441a`.
 
 [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48167027611) passed on the same source revision. BFpilot transferred the new title and verified 28 file readbacks, including both executable modes, and six directory modes. The hardware result requires the owner's manual registration and launch. The PC collector can retrieve the diagnostic log on demand while BFpilot is available.
+
+## PS5 result
+
+BFpilot recovered two launches, `PPSA99300-1796765917-0.log` and `PPSA99300-1796765931-0.log`. Both contain the same 150 bytes, SHA-256 `64c689ed2d4eaa79bae42b3bb504077b6bdd58406101fb85dba28f46bd10b707`. Both reached `begin`, `socketpair` and `file_actions` with error zero, then recorded `spawn_begin`. Neither log contains `spawn_return`, a reply or a reap result.
+
+The owner's photo shows title `PPSA99300`, thread `eboot.bin`, signal 11 (`SIGSEGV`) and an instruction-fetch page fault. Photo SHA-256 `289fddfe4a37db2507ea5fd4b5be93ef7cf2f89c7f787a6f47cf960df45510e4`. The combined evidence localizes the failure to the `posix_spawn` call interval. It does not identify the failing runtime instruction or prove a permission denial, an invalid helper container, or a child that started. Use the same-process broker entry point only for a separately scoped test of cooperating frame publication and presentation. It would leave independent process creation and commercial-title access unverified.
