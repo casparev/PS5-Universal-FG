@@ -1,6 +1,8 @@
 # Test 034 — Universal Capture: first decisive gate
 
-Status: initial observer CI passed (run 48134243543); marker correlation added; console evidence pending. Base: codex/ps5-next-tests at
+Status: initial observer CI passed (run 48134243543); marker correlation CI passed
+(run 48134750705 at d2866db42061f337b6541941c11c7d0a87d66a55).
+Console evidence is still pending. No hardware PASS. Base: codex/ps5-next-tests at
 24df02e9ffd9da3f2c879bfa90ea16ea6a895f46. This is a separate research branch.
 Read AGENTS.md first. Do not merge or modify existing native test releases.
 
@@ -83,7 +85,8 @@ Do not spend this phase optimizing the PC clip stream or rebuilding LSFG.
   Stop rather than invent platform APIs, modify other titles, or weaken checks.
 
 For PASS, proceed directly to the independent static ImageBox feasibility
-test (Test 035), then the static capture-feedback test (Test 036) before
+test (Test 035), then the static capture-feedback test (Test 036; see
+[combined protocol](PS5_SYSTEM_SURFACE_FEEDBACK_035_036.md)) before
 dynamic textures. Do not build an integrated LSFG payload yet. A successful
 1080p wire control does not validate local P010, 1440p/4K, source timestamps,
 texture sharing, compositor behavior or scanout. Once justified, ask the
