@@ -92,3 +92,51 @@ read private ring buffers, or regard file export as a real-time solution.
 Remain blocked on local authorized image resource and synchronization,
 independent presentation, and non-feedback for our actual output. No
 additional LSFG or streaming variants until these interfaces are justified.
+
+## Codex takeover — PC-side readiness (2026-12-08)
+
+The owner is handing the next phase to the PC-side Codex agent. Stream8 has
+NOT been run on the owner's console. Status: BLOCKED pending compatibility
+and authorized setup review; not a failed hardware run. Do not treat the
+official release as a standalone ELF comparable to PBS.
+
+- Upstream v0.4.2 (2026-10-17) specifies firmware 13.60, 1080p60 H.264
+  and AAC-LC, Windows/Python/browser bridge and a separate NineS dependency.
+  NineS is not bundled. Exact compatibility with Slim 13.60 Relapse and
+  the owner's setup remains unverified. Review the upstream requirements,
+  provenance and license without reproducing injection or modifying
+  protections. Do not acquire or run another loader to force this test.
+- Agent owns PC-side setup, checks, transfer and evidence under AGENTS.md.
+  Owner controls normal console startup and interactive testing.
+  No automatic deployment, duplicate resident payloads, or concurrent
+  PBS/native recording/Stream8 sessions. Existing PrefBar is the control.
+  If safe authorized compatibility cannot be established, stop and
+  report BLOCKED. No changes to firmware, commercial titles or budgets.
+- If an already compatible authorized configuration is available, compare
+  the same capture-permitted owned moving foreground title with PrefBar
+  continuously visible on the TV against the live stream, after PBS
+  stops. Capture a simultaneous display/stream comparison; record
+  exact versions, title, mode, evidence hashes and normal teardown.
+  If PrefBar is present, reject the proposed combination for non-feedback.
+  If absent, qualify only the clean compressed-stream lead, then test
+  actual UFG surface exclusion separately. If uncertain, mark PARTIAL.
+- Independently recover the existing native clip by ordinary export
+  if available; inspect resolution, codec and timestamps. Do not
+  repeat the owner-confirmed native exclusion experiment solely to
+  reconstruct missing details. No clip was supplied to the cloud agent.
+- Reuse the existing v0.22 marker/log correlation when a candidate
+  passes the visual comparison. Test >=20 seconds with a 30 fps original
+  source, aim >=29 original advances/s and >=95% readable marker frames
+  (proposed thresholds, not hardware results). Adapt image geometry
+  and decode H.264 frames; do not use the historical AVS2 receiver.
+  Measure arrival, encoded PTS and source IDs separately.
+- A clean stream alone does not establish local GPU input, presentation
+  or resource coexistence. Investigate documented local image ownership,
+  format, synchronization, latency and independent presentation before
+  new native code. No LSFG integration, 4K or streaming optimization
+  until justified by the gates. Preserve the known-good titles.
+
+Handoff order: verify HEAD/local changes and AGENTS.md, read 034-B/036-A,
+036-B and this report, assess Stream8 readiness, report the exact blocker
+or one justified discriminating test. No new build, CI, console deployment
+or hardware PASS is claimed by this documentation change.
