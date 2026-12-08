@@ -72,20 +72,24 @@ def plan(archive):
 
 
 class BFpilot:
-    def __init__(self, port):
+    def __init__(self, port, timeout=90):
         self.port = port
+        self.timeout = timeout
 
-    def request(self, method, path, body=None, ctype=None, missing=False, raw=False):
-        conn = http.client.HTTPConnection("192.168.1.15", self.port, timeout=90)
+    def request(self, method, path, body=None, ctype=None, missing=False, raw=False, max_bytes=None):
+        conn = http.client.HTTPConnection("192.168.1.15", self.port, timeout=self.timeout)
         try:
             headers = {"Content-Type": ctype} if ctype else {}
             conn.request(method, path, body=body, headers=headers)
             response = conn.getresponse()
-            data = response.read(LIMIT + 1 if raw else 65537)
+            read_limit = LIMIT + 1 if raw else 65537
+            data = response.read(read_limit if max_bytes is None else max_bytes + 1)
             if missing and response.status == 404:
                 return None
             if response.status != 200:
                 raise RuntimeError(f"HTTP {response.status}: {path}: {data[:200]!r}")
+            if max_bytes is not None and len(data) > max_bytes:
+                raise ValueError(f"BFpilot response exceeds {max_bytes} bytes: {path}")
             if raw:
                 return data
             result = json.loads(data)
