@@ -101,3 +101,39 @@ measurements. This tool is not a high-speed camera calibration system.
 
 Remaining blocking issue is the real independent surface, not more marker
 features. No extra native test or payload is authorized by this increment.
+
+## Alternative surface interface: Kabuki (read-only research)
+
+Pinned upstream stupiditytries/kabuki-ps5
+187180b39c5490c1cbc1ed5979bd8d8f9ea6e9a1:
+- https://github.com/stupiditytries/kabuki-ps5/blob/187180b39c5490c1cbc1ed5979bd8d8f9ea6e9a1/README.md
+- https://github.com/stupiditytries/kabuki-ps5/blob/187180b39c5490c1cbc1ed5979bd8d8f9ea6e9a1/protocol/PROTOCOL.md
+- https://github.com/stupiditytries/kabuki-ps5/blob/187180b39c5490c1cbc1ed5979bd8d8f9ea6e9a1/sdk/plugin/kabuki_plugin.h
+
+A documented local provider broker accepts data for template media/list
+cards, rather than requiring providers to supply their own renderer.
+The protocol explicitly limits updates to 10/s per tile (latest retained).
+This could inform a low-rate static artwork experiment if the renderer
+were already installed and authorized, but cannot serve as a 60 Hz
+full-frame presentation contract. Native plugins run unsandboxed inside
+ShellUI; their frame callback and image widget creation do not establish
+persistent texture upload, actual display cadence or independent
+full-screen presentation. The panel manages controller focus, another
+limitation for continuous gameplay. Do not write a native plugin.
+
+The original README reports 13.20 testing, not 13.60. The 13.60-targeted
+fork pinned 7778a51f4730fd838fd441555e3715fb9dc139dc explicitly says
+its changes have not been confirmed on-console:
+https://github.com/kalkleven/kabuki-ps5-13.60/blob/7778a51f4730fd838fd441555e3715fb9dc139dc/README.md
+No evidence of Slim 13.60 Relapse compatibility, clean capture,
+persistent full-frame display or 60 Hz surface updates. GPL-3.0-or-later.
+No new installation, integration code or assets copied.
+Verdict: informative provider/renderer separation; not an eligible
+hardware candidate now, and reject template protocol for dynamic UFG.
+
+HUD/DualSense remains the stronger image-overlay reference for static
+qualification on the same console model/firmware, but its tested
+configuration is kstuff-lite, not verified Relapse. No extra hardware
+attempt should precede compatibility evidence. Prefer an upstream
+maintainer confirmation of supported use and lifecycle, or an already
+working supported configuration. Stop speculative builds here.
