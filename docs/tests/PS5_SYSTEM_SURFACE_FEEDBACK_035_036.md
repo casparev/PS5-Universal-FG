@@ -7,6 +7,8 @@ The original PSCapture protocol below is historical; do not execute as written.
 Prioritize separation of capture/present. Only revisit ImageBox if it tests
 an explicitly distinct layer candidate. No speculative ShellUI implementation.
 
+The owner reported PrefBar visible throughout native recording and absent from the saved clip. Live Stream8 036-C is blocked at readiness. Neither result qualifies the proposed UFG surface. Check the same visible UFG pattern on the display and in the selected capture before 037/038. [Native recording](PS5_NATIVE_CAPTURE_LAYER_036B.md) · [PC readiness decision](PS5_CAPTURE_PATH_COMPARISON_036C.md#pc-readiness-decision)
+
 ## Critical question
 
 Can an image surface coexist with the independently rendering owned

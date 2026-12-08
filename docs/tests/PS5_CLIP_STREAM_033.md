@@ -58,3 +58,9 @@ PC sender log SHA-256 `bc4baf6bbb9f90abb524b8890fef035eee444dfce9934cba479bff647
 Logs `PPSA99298-1796749819-0.log` and `PPSA99298-1796749837-0.log` have SHA-256 `142094423a2f624d5bcaa15e883cf8f746beb4a25521caafa277367286ab3fb5` and `c6249b81d5b72a626286c300d2717083429ba9ae2d88312c780079205127eb56`, respectively.
 
 The timing points to the no-peer or disconnect path as the next hypothesis. Use a readiness check with zero wait before `accept` and log periodic stream counters. Test the title with no sender, with an active sender and after the sender disconnects. Confirm a normal CIRCLE stop in each phase. Once stable, measure why the acknowledgement cadence fell below the 30/s target before changing the buffering protocol.
+
+## v0.31 status at research takeover
+
+Source revision `24df02e9ffd9da3f2c879bfa90ea16ea6a895f46` checks listener readability before `accept` and persists periodic stream counters. Host simulation covered idle, connected and disconnected states even with a forced blocking listener. Python, CTest, CPU Vulkan fixtures, native WSL link and bundle, and [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48115565484) passed. The local ZIP for `PPSA99299` has SHA-256 `d61cc4d84b24d51786d0be2300e63ac4888a52387244284b64549237067a22d0` and BFpilot verified 32 app files, nine directory modes and three separate inputs.
+
+The owner deferred the v0.31 PS5 test and prioritized independent Capture and Present. No registration, launch or producer run for v0.31 was initiated by the agent. The previous section is historical while the independent feasibility gates are open. [Native branch record](https://github.com/casparev/PS5-Universal-FG/commit/ff044fc) · [Current research](PS5_CAPTURE_PATH_COMPARISON_036C.md)

@@ -2,9 +2,9 @@
 
 Experimental research project aiming to enable automatic, game-independent frame interpolation on PlayStation 5 homebrew environments.
 
-## Status: planning / host-side prototype
+## Current research status
 
-Target environment reported by the project owner: PS5 Slim, firmware 13.60, Relapse. **Hardware and jailbreak compatibility have not been independently validated.** A standalone PS5 toolchain smoke-test ELF has been cross-compiled; no hardware execution, installer or working console frame capture has been validated. No commercial games are certified compatible.
+LSFG X2 and title-owned VideoOut observations have been verified in the standalone UFG homebrew on the owner's PS5 Slim 13.60. The current research tests whether UFG can acquire frames from an independent producer and present its own sequence while that producer continues running. The owner observed that PBS includes PrefBar in its H.264 stream and that native recording omitted it while it remained visible on the TV. Stream8 readiness, access to local image resources and independent presentation remain unresolved. No commercial-game frame generation is validated. [Current handoff](docs/CODEX_HANDOFF.md) · [Capture comparison](docs/tests/PS5_CAPTURE_PATH_COMPARISON_036C.md)
 
 ## Goals
 

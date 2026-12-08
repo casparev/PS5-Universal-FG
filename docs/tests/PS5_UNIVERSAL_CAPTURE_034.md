@@ -87,10 +87,7 @@ Do not spend this phase optimizing the PC clip stream or rebuilding LSFG.
   license/permission unresolved, instability, invalid or unusable images.
   Stop rather than invent platform APIs, modify other titles, or weaken checks.
 
-For PASS, proceed directly to the independent static ImageBox feasibility
-test (Test 035), then the static capture-feedback test (Test 036; see
-[combined protocol](PS5_SYSTEM_SURFACE_FEEDBACK_035_036.md)) before
-dynamic textures. Do not build an integrated LSFG payload yet. A successful
+The current independent surface and feedback gates are in [Tests 035–036](PS5_SYSTEM_SURFACE_FEEDBACK_035_036.md) and [036-C readiness](PS5_CAPTURE_PATH_COMPARISON_036C.md#pc-readiness-decision). A static surface test is useful when it can distinguish that surface from the PrefBar control. A successful
 1080p wire control does not validate local P010, 1440p/4K, source timestamps,
 texture sharing, compositor behavior or scanout. Once justified, ask the
 upstream author for a permitted local capture-only instrumentation path

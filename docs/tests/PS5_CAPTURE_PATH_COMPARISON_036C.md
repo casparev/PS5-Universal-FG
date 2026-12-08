@@ -1,10 +1,31 @@
 # Test 036-C — compare title-bound live capture with native recording
 
-Date: 2026-12-08. Source review only; no new console run, executable, transfer
-or CI result. Previous evidence: owner confirmed native Create recording
+Scope of this report is source review and offline host checks. The owner previously reported that native Create recording
 omits PrefBar while it remains visibly active on TV. PBS includes PrefBar
 and Control Center. This is a behavioral difference, not proof of distinct
 physical capture taps. See Test 036-B.
+
+## PC readiness decision
+
+The PC review started from research commit `34715b9526855614bf395e5c5c1cf8463d582ed9` and the supplied REV4 plan, SHA-256 `206d11d4d4fd7a63733ba7cfbb25ea0063cebdf921a2f50f1d55ce12b8805b6c`. The historical capture and marker CI runs [48134243543](https://github.com/casparev/PS5-Universal-FG/actions/runs/48134243543) and [48134750705](https://github.com/casparev/PS5-Universal-FG/actions/runs/48134750705) were both checked as successful.
+
+**BLOCKED before hardware execution.** The Stream8 v0.4.2 tag resolves to reviewed source commit `0d15bebafe188a603a9bcd6de62d52ade32d87f9`. The repository documents 13.60, compressed title-bound gameplay output and a separate NineS dependency. No authorized, supported deployment for this Slim 13.60 Relapse setup was established. Stream8 was not run and PrefBar exclusion remains unknown. The ELF digest was checked as published metadata. The ELF itself and its binary-to-source equivalence remain unverified. [Upstream requirements](https://github.com/lescanotomas/ps5-stream8#requirements) · [Release](https://github.com/lescanotomas/ps5-stream8/releases/tag/v0.4.2)
+
+The PBS beta.11 and ImageBox reference revisions and published ELF digests matched their GitHub release metadata. The PBS binary loaded on the owner's console and ImageBox compatibility on Relapse remain unverified. The project still needs an authorized image resource contract and a separately verified presentation surface that the capture path excludes. [PBS beta.11](https://github.com/seregonwar/PBS-Payload/releases/tag/v0.4.0-beta.11) · [HUD/DualSense Overlay v1.0.0](https://github.com/erickdavestech/ps5-hud-dualsense-overlay/releases/tag/v1.0.0)
+
+### Supported observation paths
+
+| Path | Contribution | Remaining limit |
+| --- | --- | --- |
+| Native Media Gallery export | Original saved clip for offline review of the owner-reported exclusion, codec and PTS | The clip was absent from the shared chat attachments and local build evidence. File export provides offline evidence. [Sony Media Gallery](https://www.playstation.com/en-gb/support/games/ps5-media-gallery-view-screenshots/) |
+| PlayStation Share Screen | Official live control for what a viewer receives. Sony describes sharing gameplay and audio and excluding other screens | PrefBar behavior and availability in the owner's setup are unknown. The public feature documentation gives no local raw-frame API or presentation interface. [Sony Share Screen](https://www.playstation.com/en-gb/support/games/ps5-share-screen/) |
+| PS Remote Play on PC | Official viewing client for a possible PC-side comparison when already supported and configured | The public client documentation gives no local PS5 raw-image or independent-present contract. Its inclusion or exclusion of PrefBar remains untested. [Sony Remote Play](https://www.playstation.com/en-ca/support/games/playstation-remote-play-on-pc-and-mac/) |
+
+### Offline control completed
+
+The PC copy of `PPSA99290` v0.22 verified against ZIP SHA-256 `cc5c62bfc46479ba6581c2490a4624ece9b7a47556a5b82a8786a18dc0793b6a`. The local hardware source log `PPSA99290-1796730022-0.log` matched SHA-256 `68bc1a436898fe999c89470153c9906a307dca4db10ca8aa1da6aff48c9b53bd`. In session 2 it records 713 originals over IDs 1311–2023. The host control decoded four synthetic NV12 frames carrying IDs `1311, 1311, 1312, 1314` and correlated them to that source range. It found four readable markers, three distinct originals, one consecutive repeat and one missing ID. All 46 Python tests passed in WSL, including the 12 capture and marker checks. No actual captured video was used in this control.
+
+The current decoder assumes a tightly packed 1920×1080 NV12 frame with uncropped scaling from the 2560×1440 v0.22 layout. The existing reporter times arrivals, so a saved file needs decoded presentation timestamps for cadence. Use the actual video geometry before applying the marker thresholds. If a normal export of the existing clip becomes available, inspect codec, dimensions and PTS offline. Run marker correlation only if the clip contains the v0.22 marker and has a matching completed originals-only log. Do not infer this from the known local source log alone.
 
 ## Pinned references
 
