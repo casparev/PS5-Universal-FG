@@ -1,0 +1,98 @@
+# Test 034-B / 036-A — hardware observations and separation gate
+
+Date: 2026-12-08, owner-controlled PS5 Slim 13.60 Relapse.
+Evidence supplied by the owner from the PS5 and iPhone; cloud agent inspected
+the screenshots and upstream code. No new console execution by the agent.
+Raw images remain outside Git. Hashes refer to the received attachments, not
+original console buffers or an independently verified capture recording.
+
+## Hardware observations
+
+| Observation | Evidence / result |
+| --- | --- |
+| PSCapture v0.1.0, owner-extracted ELF | BFpilot screenshot of /data/pscapture.log shows repeated "avstream: partenza", pmap/pml4 values, "verifica del modulo: FALLITA". No stream notification; no received frames. FAIL at initialization. |
+| PBS Studio | Owner confirms PBS works. First screenshot shows hardware H.264, 2560x1440, 60.4 fps, 19706 kbit/s, playback buffer 86 ms; PS Control Center appears in video. |
+| PBS Studio + installed PrefBar | Owner confirms PrefBar visible both on TV and iPhone. Second screenshot shows its statistics and debug toast inside the captured video, 2560x1440, 60.0 fps, 31976 kbit/s, playback buffer 100 ms. |
+| Exact binary hashes / logs / sustained original cadence | N/A. Owner used recommended PBS beta.11 workflow; actual loaded ELF digest and complete logs not recovered. PrefBar version unknown. |
+
+Attachment SHA-256:
+- PSCapture log photo: 8805c92a516333eca0b4f8eeef775317f119776ece9670d93d3ac9d1b508d841
+- PBS with Control Center: f58c7d6d4c1a8ed34a0561618927e41671add0e5363c6d0acc00743e6af3bb9a
+- PBS with PrefBar: 2225d3054389fdd4b805aeb3874c1b4ce1fe7a1ec661347c89201e04c46b340b
+
+The owner observations establish visual capture of an independent foreground
+scene and some system/third-party overlays, at the reported encoded stream
+rate. They do not prove source frame uniqueness, source-native resolution,
+capture timestamp, latency, sustained load, GPU memory headroom or HDMI
+scanout. Playback buffer is not end-to-end latency. Concurrent PBS/PrefBar
+was observed, not a long-duration stability or resource benchmark.
+No controlled ImageBox test was performed. No LSFG with PBS.
+
+## Source findings (pinned, read-only)
+
+PBS-Payload v0.4.0-beta.11 tag resolves to
+b45ad67da864476f1c58b4a4f543e7932ea827a5.
+[Release](https://github.com/seregonwar/PBS-Payload/releases/tag/v0.4.0-beta.11)
+published 2026-11-29. Published PS5 ELF SHA-256:
+3986700ed0f2f93c126f06966ba0c128b685026a0ca58cc7018484d73ded8bbd.
+Not verified against the owner's loaded file.
+
+[PS5 main.c at pinned revision](https://github.com/seregonwar/PBS-Payload/blob/b45ad67da864476f1c58b4a4f543e7932ea827a5/payload/src/platform/ps5/main.c):
+- capture_stream (lines 446–465) resolves Start/Stop/ReadVideo and
+  allocates a 2 MiB staging buffer. It is not a GPU image export.
+- Lines 484–509 obtain non-VCL SPS/PPS metadata for H.264.
+- Lines 560–588 read video, copy a returned byte count into a CPU buffer,
+  and publish it as H.264. Published PTS is computed from a local clock,
+  not a verified producer timestamp.
+- The ImagePaste comment around line 1062 describes a full output rectangle
+  and all surface masks. This is a clue consistent with observed PrefBar
+  inclusion, NOT evidence of a documented selectable layer or safe
+  alternate capture configuration.
+- No verified raw image handle, producer-only capture API, GPU import
+  contract or layer exclusion was found in the inspected PS5 capture path.
+
+[Architecture](https://github.com/seregonwar/PBS-Payload/blob/b45ad67da864476f1c58b4a4f543e7932ea827a5/docs/ARCHITECTURE.md)
+separates capture from HTTP/media transport. Do not equate transport
+changes with changes to the capture tap. PBS uses system-process operations;
+do not reproduce privilege manipulation or undocumented parameter writes.
+No upstream code or payload binaries copied into UFG.
+
+PSCapture source d292d0fbf7434d1aeda50103911e4d2a18266b85 has hard-coded
+process/address/layout assumptions, invasive memory mapping and process
+termination logic. Its module check stops before serving; exact reason on
+owner hardware remains unknown. Preserve observer code as historical;
+do not weaken the check, adapt kernel offsets or relaunch PSCapture.
+
+## Decision matrix: separation before implementation
+
+| Candidate | Evidence | Gate / decision |
+| --- | --- | --- |
+| Existing PBS H.264 + ordinary captured ShellUI overlay | Foreground, Control Center and PrefBar captured | Reject as an unqualified closed-loop design; same-level overlay can feed back. |
+| Pre-encoding Avcap2 image | Not exposed by inspected ReadVideo path | BLOCKED pending a documented authorized image resource and sync contract; even raw may contain composite. |
+| Producer-only capture before composition | Owned Vulkan image already validated in UFG; no independent producer interface demonstrated | Investigate supported producer export/capture contracts. A separate consenting homebrew can establish cooperative ownership, but cannot prove universality. |
+| Surface demonstrably excluded from capture | No such surface established; PrefBar counterexample | Require actual supported layer contract or distinct candidate and independent TV vs capture evidence. Do not infer exclusion by name. |
+| ImageBox | Upstream static sprites; PrefBar is a different renderer | Only test if a specific distinction could change separation decision. No full-screen dynamic implementation yet. |
+| Decode H.264 locally | Compressed stream exists; console decode-to-Vulkan and cost unverified | Possible diagnostic fallback only; decoding cannot remove already-composited overlay. Do not prioritize until separation is established. |
+
+## Next action
+
+Search for supported/authorized interfaces with explicit source/layer
+selection, image ownership, lifetime, color format and synchronization.
+Do not treat guessed symbols, privilege changes, memory offsets, masks
+or private daemon access as a usable interface. If no documented candidate
+exists, record BLOCKED for the universal route rather than creating another
+payload on speculation. If a distinct safe candidate is identified,
+design one discriminating experiment on the owned foreground homebrew,
+with a unique source marker, separate on-TV evidence and a visible test
+pattern. Only after non-feedback and real local image access are
+established, proceed to cadence, texture lifetime, GPU coexistence,
+passthrough and LSFG. No repeat of PBS/PrefBar screenshots solely to
+reconfirm what is already known. Do not alter commercial titles or
+bypass content protections.
+
+Verdicts: 034-A FAIL; 034-B PASS for visual compressed-stream feasibility
+only / PARTIAL for universal capture; 035-A visual third-party overlay
+coexistence observed / ImageBox-specific gate not run; 036-A PrefBar
+feedback positive / proposed closed-loop separation not passed.
+No native build, transfer, new CI result or new hardware evidence claimed
+for this documentation/source-review increment.

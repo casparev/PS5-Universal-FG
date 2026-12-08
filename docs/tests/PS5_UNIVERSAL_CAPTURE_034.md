@@ -2,7 +2,10 @@
 
 Status: initial observer CI passed (run 48134243543); marker correlation CI passed
 (run 48134750705 at d2866db42061f337b6541941c11c7d0a87d66a55).
-Console evidence is still pending. No hardware PASS. Base: codex/ps5-next-tests at
+Hardware update 2026-12-08: PSCapture initialization FAIL on owner console;
+PBS visual compressed capture works; raw/unique-source capture is not proven.
+See [Current hardware evidence and separation decision](PS5_AVCAP2_SEPARATION_034B_036A.md).
+The PSCapture procedure below is historical and suspended. Do not rerun it. Base: codex/ps5-next-tests at
 24df02e9ffd9da3f2c879bfa90ea16ea6a895f46. This is a separate research branch.
 Read AGENTS.md first. Do not merge or modify existing native test releases.
 

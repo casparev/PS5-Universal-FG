@@ -1,11 +1,13 @@
 # Codex handoff — PS5-Universal-FG
-As of 2026-12-07. Technical continuation snapshot, not an export of the original ChatGPT conversations or attachments.
+Updated 2026-12-08 (capture/present research branch); native history below remains intact. Technical continuation snapshot, not an export of the original ChatGPT conversations or attachments.
 
 ## Objective and target
 Owner wants automatic image-only frame generation on their own modded PS5, LSFG first, with no commercial-game patches or graphics/FPS/memory overrides. PS5 Slim, firmware 13.60, Relapse; display up to 4K120. Owner uses iPhone/a-Shell, BFpilot and ShadowMountPlus. Existing native homebrew path works. See AGENTS.md for permanent constraints. LAN configuration is already in tools/ufg_transfer.py; cloud cannot directly reach console. Proprietary Lossless.dll 3.2.2.0 is owner supplied separately, never in the repo.
 First planned game God of War Ragnarök PPSA08330 6.006.00 (owner reported), Favor Quality native 2160p/30 target, initially 60 Hz SDR. Second Cyberpunk 2077 PPSA04029 v02.120 RT 30. Read profiles/games and docs/tests game plans. No commercial-game capture or FG confirmed.
 
 ## Current status and next steps
+
+**Latest priority — branch test/universal-capture-034:** owner hardware shows PSCapture initialization FAIL; PBS hardware H.264 visual capture at 1440p/~60 fps works, including Control Center and PrefBar. PrefBar was visible on TV and in the stream. Raw images, source IDs, unique cadence and non-feedback path remain unresolved. The existing PBS + ordinary captured ShellUI overlay is not a qualified universal pipeline. See [Test 034-B / 036-A](tests/PS5_AVCAP2_SEPARATION_034B_036A.md) for hashes, pinned source review and separation matrix. Do not retry PSCapture or optimize TCP/renderer. Require an authorized independent source/layer interface before further native implementation. Older native test steps below are historical unless independently justified.
 
 - The coding agent transfers each verified test package from the shared PC to the owner's PS5 over BFpilot and verifies readback and permissions. Keep the package on the PC. The owner controls ShadowMountPlus registration, manual launch and hands-on testing.
 - The coding agent collects test logs and RESULTS images on the PC with `python -m tools.ufg_collect_evidence <TITLE_ID>`. Use its bounded watch option during active tests or collect later from files persisted by the homebrew. The command produces a report for each launch. Owner recordings and feedback are optional.

@@ -1,9 +1,11 @@
 # Tests 035 and 036 — independent overlay and capture feedback
 
-Status: source review and experimental protocol only. Neither test has been
-executed on UFG hardware. Test 034 is CI-green, hardware-pending. Run the
-hardware gates in order. This document deliberately avoids another native
-build or a speculative ShellUI implementation.
+Status 2026-12-08: owner confirmed PBS captures both Control Center and
+PrefBar; PrefBar is visible on the TV as well. ImageBox-specific test not run.
+PSCapture failed initialization. See [Current hardware evidence and separation decision](PS5_AVCAP2_SEPARATION_034B_036A.md).
+The original PSCapture protocol below is historical; do not execute as written.
+Prioritize separation of capture/present. Only revisit ImageBox if it tests
+an explicitly distinct layer candidate. No speculative ShellUI implementation.
 
 ## Critical question
 
