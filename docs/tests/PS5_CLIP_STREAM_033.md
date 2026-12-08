@@ -58,3 +58,15 @@ PC sender log SHA-256 `bc4baf6bbb9f90abb524b8890fef035eee444dfce9934cba479bff647
 Logs `PPSA99298-1796749819-0.log` and `PPSA99298-1796749837-0.log` have SHA-256 `142094423a2f624d5bcaa15e883cf8f746beb4a25521caafa277367286ab3fb5` and `c6249b81d5b72a626286c300d2717083429ba9ae2d88312c780079205127eb56`, respectively.
 
 The timing points to the no-peer or disconnect path as the next hypothesis. Use a readiness check with zero wait before `accept` and log periodic stream counters. Test the title with no sender, with an active sender and after the sender disconnects. Confirm a normal CIRCLE stop in each phase. Once stable, measure why the acknowledgement cadence fell below the 30/s target before changing the buffering protocol.
+
+## v0.31 listener readiness and live evidence
+
+Source revision `24df02e9ffd9da3f2c879bfa90ea16ea6a895f46` checks listener readability with a zero-timeout `poll` before calling `accept`. It records the current connection state, connection counts, and readiness errors alongside received, fresh, cached, and fallback counts. The first CLIP PC sample is due after one second and repeats every five seconds. The collector renders both periodic and stop records. The test packet format and sender acknowledgement pacing are unchanged.
+
+The host regression forced a blocking listener by removing the creation flag in a test wrapper. Ten polls before connect and ten after disconnect issued no `accept` calls. One connection was accepted as soon as it was ready and its close was observed. Fallback was available before and after the connection. The loopback protocol test also passed with eight confirmations and three rejected packets.
+
+All 34 Python tests, six CTest checks, five CPU Vulkan shader cases and [GitHub diagnostics](https://github.com/casparev/PS5-Universal-FG/actions/runs/48115565484) passed. Local WSL completed the native RADV build, link and private bundle checks. The ZIP is in `build/v031-local/package`, SHA-256 `d61cc4d84b24d51786d0be2300e63ac4888a52387244284b64549237067a22d0`.
+
+BFpilot transfer for `PPSA99299` was already underway when the owner deferred the hardware test. Readback verified 32 app files, nine directory modes and three separate inputs. No registration, launch, producer or v0.31 hardware test was initiated by the agent. The verified PC package remains available. The project moved to the independent Capture and Present research branch.
+
+If the test is revisited, wait for an idle CLIP PC sample after six seconds, send 180 packets and disconnect. Validate fallback with no sender, fresh input use while connected, and a disconnected sample with advancing frame counters, followed by CIRCLE and the RESULTS image.
