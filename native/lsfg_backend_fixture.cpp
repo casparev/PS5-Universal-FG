@@ -574,11 +574,11 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
         fixture.queue=queue;
         fixture.family=family;
         fixture.create_resources(shaders);
-        fixture.load_external_source("/data/ufg-lsfg/PPSA99298-source.rgba");
+        fixture.load_external_source("/data/ufg-lsfg/PPSA99299-source.rgba");
         fixture.enable_capture();
         run_sessions(fixture);
         std::vector<uint8_t>().swap(fixture.external_source);
-        fixture.load_clip("/data/ufg-lsfg/PPSA99298-clip.rgba");
+        fixture.load_clip("/data/ufg-lsfg/PPSA99299-clip.rgba");
         fixture.create_timing(bits,period);
         *result=live.release();
         return "PASS - EXTERNAL SOURCE / 4 OUTPUTS";
@@ -615,7 +615,7 @@ extern "C" int ufg_lsfg_live_scene(UfgLsfgLive* live,int scene) {
         fixture.stream.stop();
         fixture.stream_startup={"inactive",0};
         if(scene==2){
-            FILE *key=std::fopen("/data/ufg-lsfg/PPSA99298-stream.key","rb");
+            FILE *key=std::fopen("/data/ufg-lsfg/PPSA99299-stream.key","rb");
             if(!key){
                 fixture.stream_startup={"key_open",errno};
             }else{

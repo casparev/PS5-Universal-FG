@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
+#include <poll.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -61,6 +62,7 @@ public:
     UfgStreamStats snapshot() const {
         UfgStreamStats result=stats;
         result.listening=listener>=0;
+        result.connected=peer>=0;
         return result;
     }
 
@@ -68,8 +70,25 @@ public:
     void poll(const std::vector<uint32_t>& reference){
         if(listener<0)return;
         if(peer<0){
+            // Some targets may ignore SOCK_NONBLOCK on the listening socket.
+            // The render loop is the only consumer of incoming connections.
+            struct pollfd pending{listener,POLLIN,0};
+            const int count=::poll(&pending,1,0);
+            if(count<=0){
+                if(count<0 && errno!=EINTR)record_listener_error(errno);
+                return;
+            }
+            if(pending.revents&(POLLERR|POLLHUP|POLLNVAL)){
+                record_listener_error((pending.revents&POLLNVAL)?EBADF:EIO);
+                return;
+            }
+            if(!(pending.revents&POLLIN))return;
             peer=accept(listener,nullptr,nullptr);
-            if(peer<0)return;
+            if(peer<0){
+                if(errno!=EINTR && errno!=EAGAIN && errno!=EWOULDBLOCK)record_listener_error(errno);
+                return;
+            }
+            stats.connections++;
         }
         for(unsigned attempt=0;attempt<8;attempt++){
             const auto count=recv(peer,packet.data()+used,packet.size()-used,MSG_DONTWAIT);
@@ -134,8 +153,12 @@ private:
         startup={operation,error};
         return false;
     }
+    void record_listener_error(int error){
+        stats.listener_errors++;
+        stats.listener_errno=error;
+    }
     void disconnect(){
-        if(peer>=0)close(peer);
+        if(peer>=0){close(peer);stats.disconnects++;}
         peer=-1;
         used=last_serial=idle_steps=0;
     }

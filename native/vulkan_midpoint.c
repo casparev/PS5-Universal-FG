@@ -21,6 +21,19 @@
 #include "session_evidence.h"
 #include "notify.h"
 extern int sceKernelUsleep(uint32_t microseconds);
+
+static void ufg_stream_evidence(UfgEvidence *evidence,const char *event,uint64_t session,
+                                double elapsed,UfgStreamStats stream){
+    char line[512];
+    snprintf(line,sizeof(line),"%s session=%" PRIu64 " elapsed=%.3f listening=%d connected=%d"
+             " connections=%" PRIu64 " disconnects=%" PRIu64 " listener_errors=%" PRIu64
+             " listener_errno=%d received=%" PRIu64 " rejected=%" PRIu64
+             " fresh_inputs=%" PRIu64 " cached_inputs=%" PRIu64 " fallback=%" PRIu64,
+             event,session,elapsed,stream.listening,stream.connected,stream.connections,
+             stream.disconnects,stream.listener_errors,stream.listener_errno,stream.received,
+             stream.rejected,stream.fresh_inputs,stream.cached_inputs,stream.fallback);
+    ufg_evidence_log(evidence,line);
+}
 #endif
 #define VK_CHECK(call) do { VkResult r=(call); if(r!=VK_SUCCESS){fprintf(stderr,"%s: %d\n",#call,r);goto done;} } while(0)
 enum { W=2560,H=1440,N=3,DX=8 };
@@ -280,17 +293,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     fg_enabled?(lsfg?"O_L":"O_S"):"O");
                 fprintf(stderr,"%s\n",summary);
                 ufg_evidence_log(&evidence,summary);
-                if(lsfg && live_scene==2){
-                    const UfgStreamStats net=ufg_lsfg_stream_stats(lsfg);
-                    char stream_line[240];
-                    snprintf(stream_line,sizeof(stream_line),
-                             "STREAM session=%" PRIu64 " listening=%d received=%" PRIu64
-                             " rejected=%" PRIu64 " fresh_inputs=%" PRIu64 " cached_inputs=%" PRIu64
-                             " fallback=%" PRIu64,
-                             session,net.listening,net.received,net.rejected,
-                             net.fresh_inputs,net.cached_inputs,net.fallback);
-                    ufg_evidence_log(&evidence,stream_line);
-                }
+                if(lsfg && live_scene==2)
+                    ufg_stream_evidence(&evidence,"STREAM",session,stats.elapsed,ufg_lsfg_stream_stats(lsfg));
                 if(lsfg && fg_enabled && stats.generated){
                     char capture_line[256];
                     snprintf(capture_line,sizeof(capture_line),
@@ -323,7 +327,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                FILE *report=fopen("/data/ufg_PPSA99298_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99299_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -369,7 +373,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                              session,network.operation,network.error);
                     ufg_evidence_log(&evidence,line);
                 }
-                next_log=5;
+                next_log=lsfg && live_scene==2?1:5;
                 start=now_seconds();
             }
             if(!running){
@@ -533,6 +537,8 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                          last_quality.mae,last_quality.repeat_mae,
                          stats.prepare_seconds*1000/stats.pairs,stats.present_seconds*1000/stats.pairs,last_frame_id);
                 ufg_evidence_log(&evidence,line);
+                if(lsfg && live_scene==2)
+                    ufg_stream_evidence(&evidence,"STREAM_SAMPLE",session,stats.elapsed,ufg_lsfg_stream_stats(lsfg));
                 next_log=stats.elapsed+5;
             }
             ufg_advance(&motion);

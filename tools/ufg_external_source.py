@@ -4,7 +4,7 @@ import struct
 from pathlib import Path
 
 
-TITLE = "PPSA99298"
+TITLE = "PPSA99299"
 WIDTH, HEIGHT, MARGIN = 2560, 1440, 64
 NAME = f"{TITLE}-source.rgba"
 CLIP_NAME = f"{TITLE}-clip.rgba"
@@ -64,7 +64,7 @@ def build_clip():
 
 
 if __name__ == "__main__":
-    directory = Path("build/v030-local/source")
+    directory = Path("build/v031-local/source")
     directory.mkdir(parents=True, exist_ok=True)
     for name, payload in ((NAME, build_source()), (CLIP_NAME, build_clip())):
         destination = directory / name

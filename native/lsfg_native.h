@@ -13,7 +13,8 @@ int ufg_lsfg_live_original(UfgLsfgLive *,int offset,uint32_t *output);
 typedef struct { double mae, repeat_mae; } UfgLsfgQuality;
 typedef struct {
     uint64_t received,rejected,fresh_inputs,cached_inputs,fallback;
-    int listening;
+    uint64_t connections,disconnects,listener_errors;
+    int listening,connected,listener_errno;
 } UfgStreamStats;
 typedef struct {
     const char *operation;
