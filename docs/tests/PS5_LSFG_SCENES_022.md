@@ -29,4 +29,18 @@ workflows passed. WSL build `46ff303` passed native linking and packaging.
 BFpilot verified 32 files and nine directory modes on PS5. The local package
 is in `build/v019-local/package`. App ZIP SHA-256
 `21f6b8dad952027a1254b8f7dfc7aa9ed8bf07eb3a76444bd1cceeb74fcc55b1`.
-Console quality, timing and live cut behavior await owner evidence.
+
+## Owner hardware result
+
+BFpilot retrieved three logs and three RESULTS captures. The logs show
+19 completed DUSK segments, including 16 A/B toggles. The longest LSFG
+segment ran for 81.711 seconds with 2,430 originals and 2,430 generated
+frames at 59.478 total submissions/s. GPU BLIT was active. Mean GPU time
+was 1.051 ms, p95 was 1.055 ms and maximum was 1.060 ms. The longest OFF
+segment recorded 30.115 original submissions/s with zero generated frames.
+Across the logs, all 41 sampled generated outputs beat the repeat baseline.
+The longest session's last RGB MAE was 0.114961 versus 0.246810.
+
+The inspected RESULTS capture matched the longest segment. Evidence is
+under `build/v019-local/evidence`. No scene-cut event or NIGHT segment was
+present in the logs retrieved. Native cut behavior and scanout remain open.
