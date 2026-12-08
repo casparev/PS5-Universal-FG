@@ -23,6 +23,8 @@ The host analyzer now reads stable BGRA broker snapshots and reports markers wit
 
 The POSIX child handoff passed on WSL, and the same control built as a generic PS5 SDK ELF. Process creation and endpoint inheritance inside a native UFG title remain unverified. [Launch control](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#standard-posix-launch-control)
 
+Test 042 isolates native `posix_spawn`, inheritance of one socket endpoint, the helper's exact reply and a normal reap. The process diagnostic uses dedicated title `PPSA99300`, app version 01.000.032. A hardware pass qualifies the process prerequisite for a separate cooperative broker test. [Test 042](tests/PS5_COOPERATIVE_PROCESS_042.md)
+
 **Live PC candidate.** chiaki-ng exposes decoded Remote Play frames to the PC before drawing. An owned PC output is physically outside that PS5-origin source. A normally paired session and decoded marker test are pending. [Live interface review](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#live-frame-interface-identified)
 
 - The coding agent transfers each verified test package from the shared PC to the owner's PS5 over BFpilot and verifies readback and permissions. Keep the package on the PC. The owner controls ShadowMountPlus registration, manual launch and hands-on testing.

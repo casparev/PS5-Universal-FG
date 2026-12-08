@@ -9,7 +9,7 @@ app=$(cd "$2" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
 title=${app##*/}
-[[ $title =~ ^PPSA992(7[6-9]|8[0-9]|9[0-9])$ ]]
+[[ $title =~ ^PPSA99(2(7[6-9]|8[0-9]|9[0-9])|300)$ ]]
 package="PS5-UFG-${title}.zip"
 [[ ! -e "$out/$package" ]]
 [[ ! -e "$out/PS5-UFG-corresponding-source.tar.gz" ]]
@@ -73,6 +73,9 @@ cp "$root/docs/NATIVE_PRIVATE_TEST.md" "$app/README.txt"
 if [[ $title == PPSA99288 ]]; then
     cp "$root/docs/tests/PS5_FRAME_TRACE_025.md" "$app/FRAME_TRACE_TEST.md"
 fi
+if [[ $title == PPSA99300 ]]; then
+    cp "$root/docs/tests/PS5_COOPERATIVE_PROCESS_042.md" "$app/PROCESS_TEST.md"
+fi
 cp "$app/BUILD_PROVENANCE.txt" "$source/"
 cp "$app/README.txt" "$source/"
 cp -r "$app/licenses" "$source/"
@@ -85,6 +88,9 @@ cp "$source/REVISIONS.txt" "$app/REVISIONS.txt"
 find "$app" -type d -exec chmod 0755 {} +
 find "$app" -type f -exec chmod 0644 {} +
 chmod 0755 "$app/eboot.bin" "$app/sce_module/libc.prx"
+if [[ $title == PPSA99300 ]]; then
+    chmod 0755 "$app/ufg-process-helper.self"
+fi
 (cd "$(dirname "$app")" && python3 -m zipfile -c "$out/$package" "$title")
 python3 - "$out/$package" "$title" <<'PY'
 import sys, zipfile
@@ -92,7 +98,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     for name in (sys.argv[2]+"/eboot.bin", sys.argv[2]+"/sce_module/libc.prx"):
         assert z.getinfo(name).external_attr >> 16 & 0o777 == 0o755, name
     for entry in z.infolist():
-        expected = 0o755 if entry.is_dir() or entry.filename.endswith(("/eboot.bin", ".prx")) else 0o644
+        expected = 0o755 if entry.is_dir() or entry.filename.endswith(("/eboot.bin", ".prx", ".self")) else 0o644
         assert entry.external_attr >> 16 & 0o777 == expected, entry.filename
 print("UFG_ARCHIVE_MODES_OK")
 PY

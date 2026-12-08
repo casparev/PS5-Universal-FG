@@ -5,6 +5,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
+#ifndef UFG_EVIDENCE_TITLE
+#define UFG_EVIDENCE_TITLE "PPSA99299"
+#endif
 
 typedef struct {
     char prefix[112];
@@ -15,7 +18,7 @@ static void ufg_evidence_open(UfgEvidence *e) {
     char path[128];
     const uint64_t stamp=(uint64_t)time(NULL);
     for(unsigned attempt=0;attempt<10;++attempt){
-        snprintf(e->prefix,sizeof(e->prefix),"/data/ufg-lsfg/PPSA99299-%" PRIu64 "-%u",stamp,attempt);
+        snprintf(e->prefix,sizeof(e->prefix),"/data/ufg-lsfg/" UFG_EVIDENCE_TITLE "-%" PRIu64 "-%u",stamp,attempt);
         snprintf(path,sizeof(path),"%s.log",e->prefix);
         e->log=fopen(path,"wx");
         if(e->log){
