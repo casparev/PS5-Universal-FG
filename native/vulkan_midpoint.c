@@ -424,11 +424,9 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             double before=now_seconds();
             ufg_hud_draw(f[0].pixels,W,H,&hud);
             ufg_pf_hud(f[0].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
-            ufg_frame_marker(f[0].pixels,W,H,last_frame_id+1,UFG_FRAME_ORIGINAL);
             if(fg_enabled){
                 ufg_hud_draw(f[2].pixels,W,H,&hud);
                 ufg_pf_hud(f[2].pixels,W,H,&preflight,&shaders,lsfg_status,quality_line);
-                ufg_frame_marker(f[2].pixels,W,H,last_frame_id+2,lsfg?UFG_FRAME_LSFG:UFG_FRAME_SYNTHETIC);
             }
             stats.overlay_seconds+=now_seconds()-before;
         }

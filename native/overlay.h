@@ -67,23 +67,7 @@ static double ufg_p95(const double *v,unsigned n){
     return sorted[(n*95+99)/100-1];
 }
 enum { UFG_HUD_X=48,UFG_HUD_Y=48,UFG_HUD_WIDTH=2200,UFG_HUD_HEIGHT=440 };
-enum { UFG_FRAME_MARKER_X=1300,UFG_FRAME_MARKER_Y=248,UFG_FRAME_CELL=18 };
-typedef enum { UFG_FRAME_ORIGINAL,UFG_FRAME_LSFG,UFG_FRAME_SYNTHETIC } UfgFrameKind;
-static void ufg_frame_marker(uint32_t *pixels,unsigned w,unsigned h,uint64_t id,UfgFrameKind kind){
-    const uint32_t levels[]={0xff000000,0xffffffff};
-    for(unsigned row=0;row<2;row++){
-        const unsigned y=UFG_FRAME_MARKER_Y+row*UFG_FRAME_CELL;
-        /* Fixed black/white references followed by one type bit and 32 ID bits. */
-        for(unsigned col=0;col<35;col++){
-            unsigned bit;
-            if(col<2)bit=col;
-            else if(col==2)bit=((unsigned)kind>>row)&1u;
-            else bit=(unsigned)((id>>(32*row+col-3))&1u);
-            ufg_rect(pixels,w,h,UFG_FRAME_MARKER_X+col*UFG_FRAME_CELL,y,
-                     UFG_FRAME_CELL,UFG_FRAME_CELL,levels[bit]);
-        }
-    }
-}
+enum { UFG_HUD_SUMMARY_X=1300 };
 
 static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s){
     const uint32_t bg=0xff121c2c, white=0xffe6edf7, blue=0xff8abfff, green=0xff65dca9;
@@ -92,15 +76,15 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
     ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.23 - READY":s->final==1?"PS5-UFG 0.23 - RESULTS":"PS5-UFG 0.23 - LIVE",white);
     const char *mode=s->fg_bypass?"SOLO ORIGINALI":s->lsfg_live?"LSFG X2":"FG SINTETICO X2";
-    ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,61,5,mode,green);
+    ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,61,5,mode,green);
     if(s->elapsed>0){
         const double original_rate=ufg_rate(s->real,s->elapsed);
         const double generated_rate=ufg_rate(s->generated,s->elapsed);
         snprintf(line,sizeof(line),"%.1f FRAME INVIATI/S",original_rate+generated_rate);
-        ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,108,5,line,white);
+        ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,108,5,line,white);
         snprintf(line,sizeof(line),"%.1f ORIGINALI + %.1f GENERATI",original_rate,generated_rate);
-        ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,157,4,line,blue);
-    }else ufg_text(pixels,w,h,UFG_FRAME_MARKER_X,108,5,"INVII/S N/D",white);
+        ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,157,4,line,blue);
+    }else ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,108,5,"INVII/S N/D",white);
     if(!s->fg_bypass && s->lsfg_live)
         ufg_text(pixels,w,h,72,106,4,s->lsfg_gpu?"GPU BLIT":"CPU COPY",green);
     if(s->final==1 && s->generated && s->lsfg_live)

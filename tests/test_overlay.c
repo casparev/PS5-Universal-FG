@@ -4,7 +4,7 @@
 
 static void assert_summary_text(const uint32_t *pixels,unsigned width,unsigned y,
                                 unsigned scale,const char *label,uint32_t color){
-    unsigned x=UFG_FRAME_MARKER_X;
+    unsigned x=UFG_HUD_SUMMARY_X;
     for(;*label;label++,x+=6*scale){
         const uint8_t *glyph=ufg_glyph(*label);
         for(unsigned row=0;row<7;row++)for(unsigned col=0;col<5;col++){
@@ -38,22 +38,8 @@ int main(void){
     assert(ufg_glyph('+')[3]==31);
     assert_summary_text(pixels,w,108,5,"60.0 FRAME INVIATI/S",0xffe6edf7);
     assert_summary_text(pixels,w,157,4,"30.0 ORIGINALI + 30.0 GENERATI",0xff8abfff);
-    const size_t marker=UFG_FRAME_MARKER_Y*w+UFG_FRAME_MARKER_X;
-    const uint64_t id=UINT64_C(0x940CAFE0ABC90201);
-    for(unsigned kind=0;kind<=UFG_FRAME_SYNTHETIC;kind++){
-        ufg_frame_marker(pixels,w,h,id,(UfgFrameKind)kind);
-        assert_summary_text(pixels,w,61,5,"LSFG X2",0xff65dca9);
-        uint64_t decoded=0;
-        unsigned kind_decoded=0;
-        for(unsigned row=0;row<2;row++){
-            size_t base=marker+row*UFG_FRAME_CELL*w;
-            assert(pixels[base]==0xff000000 && pixels[base+UFG_FRAME_CELL]==0xffffffff);
-            kind_decoded|=(pixels[base+2*UFG_FRAME_CELL]==0xffffffff)<<row;
-            for(unsigned bit=0;bit<32;bit++)
-                decoded|=(uint64_t)(pixels[base+(3+bit)*UFG_FRAME_CELL]==0xffffffff)<<(row*32+bit);
-        }
-        assert(decoded==id && kind_decoded==kind);
-    }
+    assert_summary_text(pixels,w,61,5,"LSFG X2",0xff65dca9);
+    assert(pixels[248*w+UFG_HUD_SUMMARY_X]==0xff121c2c);
     s.fg_bypass=1;
     s.generated=0;
     ufg_hud_draw(pixels,w,h,&s);
