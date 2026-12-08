@@ -8,7 +8,7 @@ The app's log in `/data/ufg-lsfg/PPSA99288-*.log` records the successful submiss
 
 ## Procedure for the owner
 
-1. Copy the intact app ZIP and its matching standalone `ufg_transfer.py` into a-Shell Documents. With BFpilot active, run `python3 ufg_transfer.py` and wait for `UFG_TRANSFER_OK`. Scan and open the new title manually in ShadowMountPlus.
+1. Once the coding agent confirms the transfer and readback verification, scan and open the new title manually in ShadowMountPlus.
 2. Record the TV at 120 fps or higher if available, or use a capture path that resolves consecutive 60 Hz output frames. Keep the top-right marker readable. Press CROSS, then SQUARE to begin an originals-only segment if LSFG started active. Press SQUARE for LSFG, then SQUARE for the second originals-only segment. Let the moving scene run for several passes per segment. Press CIRCLE to save RESULTS and close manually using the PS menu. If the HUD says SYNTHETIC, the recording cannot validate LSFG.
 3. Keep the recording and matching app log. Compare visible IDs and frame types to the corresponding submitted ranges. Treat frames sampled twice by a high-speed camera as one displayed refresh when warranted by the recording cadence. Report capture gaps or unreadable IDs separately. PerfBar can corroborate cadence. A single RESULTS image cannot establish order.
 
@@ -19,3 +19,4 @@ This test uses the owned homebrew. Commercial-game capture and independent prese
 - Packaged locally in WSL from clean source revision `ad4ddcb180b212a6ed45c276f4252962812acec0`. The pinned RADV archive matched SHA-256 `cd97516336f811d09a5f683edcf18bc04a9ab2c572302c7db0195ae9669d1807`. Native object compilation, verified link, staging and both package checks passed.
 - All 32 Python tests, five C tests and five CPU Vulkan shader fixtures passed. [GitHub diagnostics for the packaged source](https://github.com/casparev/PS5-Universal-FG/actions/runs/48044863008) also passed. Hardware execution and observed frame order are pending.
 - The private output is in `build/v020-local/package`. App ZIP SHA-256 is `62ebbdd8802ce85afe2aa25b8787ffc6bc40d6838e3a5540681e717a99682d1d`. Installer SHA-256 is `3f8a5c48f1614296cbabb5e72fa8b3c51487256d1f90e72d344f310a7cf7b3b5`. The separate corresponding-source archive SHA-256 is `d7be58e263a2894f6fa3d08163f6f6a2adb16d73b248eff7a0b22c9351d2ebf9`. The Windows copy passed hash and installer binding checks.
+- The coding agent transferred the verified package from the PC to the previously absent `/data/homebrew/PPSA99288` using BFpilot. Console readback matched SHA-256 for all 33 files. File modes and nine directory modes were verified, with registration metadata uploaded last. Manual registration and the hardware test are pending.

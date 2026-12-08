@@ -1,6 +1,6 @@
 # PS5-UFG — private owner tests
 
-For PS5-UFG Frame Trace v0.20 (PPSA99288), use [Test 025](tests/PS5_FRAME_TRACE_025.md) and the two-file owner handoff below. The private Frame Trace ZIP includes the protocol as `FRAME_TRACE_TEST.md`.
+For PS5-UFG Frame Trace v0.20 (PPSA99288), use [Test 025](tests/PS5_FRAME_TRACE_025.md). The coding agent transfers and verifies test builds from the shared PC over BFpilot. The owner controls manual registration and testing. The private Frame Trace ZIP includes the hardware test protocol as `FRAME_TRACE_TEST.md`.
 
 ## PS5-UFG Sequence (v0.9)
 
@@ -21,5 +21,5 @@ Rebuild using the pinned commands in .github/workflows/native-radv.yml and tools
 
 Experimental software, no warranty. Not affiliated with Sony Interactive Entertainment or the upstream authors. No game, firmware or keys supplied.
 
-## Two-file owner handoff (v0.12 onward)
+## Historical two-file handoff (v0.12 onward)
 The build generates a standalone ufg_transfer.py bound to its exact title and ZIP SHA-256. Keep PS5-UFG-<title>.zip intact next to that script in a-Shell Documents. Run python3 ufg_transfer.py without arguments, confirm SI, then scan in ShadowMountPlus after UFG_TRANSFER_OK. No extraction on iPhone, no manual chmod, no previous helper dependency. The full private GitHub artifact retains corresponding source and checksums; keep the source available separately. Hand off only the verified inner ZIP and its matching generated script for installation. The generic repository script still accepts an explicit ZIP argument. Older titles are not overwritten.
