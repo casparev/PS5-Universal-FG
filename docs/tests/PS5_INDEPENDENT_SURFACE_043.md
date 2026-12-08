@@ -203,3 +203,29 @@ If the renderer is already working in a supported configuration, the
 owner can compare its visible sprite states with a native recording as
 specified above. Otherwise seek maintainer compatibility confirmation.
 No hardware result claimed.
+
+## 043-A0 — preliminary owner hardware result
+
+Owner reports completing the DualSense Overlay test and states that the
+controller artwork does not appear in the native saved recording. This is
+positive preliminary evidence for image-sprite exclusion on the owner's
+Slim 13.60 Relapse / KStuff-ng configuration, supplementing the earlier
+PrefBar exclusion observation. Owner-reported, not independently verified.
+Exact loaded release/digest, foreground title, recording mode/duration,
+continuous visibility and sprite response during the saved interval,
+normal teardown and the original clip remain unverified. Confirm that
+the artwork was visible and reacted to input throughout the recording;
+otherwise the comparison is inconclusive. The earlier readiness block
+is superseded only for the owner-reported observation, not general runtime
+compatibility or programmable surface support.
+
+Next gate: review documented, supported image-surface interfaces for
+persistent dynamic updates and safe resource lifetime; qualify a small
+independent programmable surface only if an authorized interface exists.
+No system-process hook changes, speculative injection, or bypasses.
+Use independent display observation and the existing dual-region marker
+controls when the surface supports custom imagery. Native recording
+exclusion does not establish a live source, 60 Hz presentation, full-screen
+output, GPU interop, or non-feedback for any other surface/capture pair.
+No deployment or build by the cloud agent. No clip or attachment hashes
+claimed. Keep Codex's branch unchanged.
