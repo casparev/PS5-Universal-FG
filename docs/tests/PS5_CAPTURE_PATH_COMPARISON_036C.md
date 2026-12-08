@@ -61,6 +61,14 @@ The public SDK pin `611893fc25ef3e138f5bc2c90d829d8b58174cd2` declares `posix_sp
 
 The practical gate stays open. SDK symbols and ELF linkage cannot verify that the native title permits this operation, that a packaged helper can start under its existing permissions, or that its descriptor remains valid on hardware. If a supported native title path is established, the first console test should be a bounded handshake and clean child lifecycle with the owned helper. GPU and display are separate subsequent checks. No ELF was transferred or run on PS5. [Pinned SDK](https://github.com/mihawk-99/PS5_PayloadSDK/tree/611893fc25ef3e138f5bc2c90d829d8b58174cd2)
 
+### Same-process owner link check
+
+After the separate-process failure in [Test 042](PS5_COOPERATIVE_PROCESS_042.md), the broker compositor was checked directly. Its existing `ps5_gpu_broker_frame_attach` accepts a caller-owned shared-memory file descriptor. The compositor maps it read-only, copies the BGRA pixels only when the sequence remains even and unchanged, and calls the owner's VideoOut presenter. The compositor requires `stride == width * 4`, even though the offline analyzer can read padded snapshots. A same-process publisher can use this page with the owner's PID and without creating a child. [Broker implementation at the pinned revision](https://github.com/mihawk-99/PS5_Vulkan/blob/7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc/tooling/gpu-broker/server.cpp)
+
+On the PC, the original broker server, display and packet code compiled. The link used the existing SDK and RADV pins, plus the original window scene, effects, direct-present, pacing, compose and page implementations from MihawkOS `d95a9e7a224e0ea1bd75070cecbcf6b751a56491`. The RADV archive checksum and generated weak dispatch checks passed. Required imports were checked against the existing allowed title stubs. The native ELF conversion succeeded with SHA-256 `0c5feca4ae301229c6e2812a7a055c545bed2586bd92eb7f4962aa3a026ec165`. The ELF is a link control that references broker startup. It does not publish images and has not been packaged, transferred or run on PS5.
+
+The next console-facing probe can keep the producer and broker in a single owner title. Publish full-frame tightly packed BGRA with an advancing source marker, retain a stable input snapshot, queue an output evidence image and observe the actual VideoOut argument. Use a distinct output marker and keep the original-only mode for the first pass. Hardware startup, native presentation, and operation beside an independently running PS5 title remain separate gates.
+
 ## Pinned references
 
 | Path | Context / data | Evidence |

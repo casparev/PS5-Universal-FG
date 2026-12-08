@@ -25,6 +25,8 @@ The POSIX child handoff passed on WSL, and the same control built as a generic P
 
 Test 042 (`PPSA99300` v0.32) passed local build and BFpilot readback. On PS5, two logs reached standard `posix_spawn` with socket and file actions initialized. Neither recorded a return, reply or reap. The owner's photo shows a `SIGSEGV` in `eboot.bin`. The independent process gate failed on this setup. A same-process broker check can exercise cooperative frame publication and presentation within one title. [Test 042](tests/PS5_COOPERATIVE_PROCESS_042.md)
 
+The same-process broker owner compiled, linked and converted to native ELF on WSL with the original companion compositor modules. Existing RADV integrity, weak dispatch and required-import checks passed. The owner can attach a tightly packed BGRA page directly. The ELF is a link control. Producer publication and VideoOut remain to be tested on PS5. [Owner link check](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#same-process-owner-link-check)
+
 **Live PC candidate.** chiaki-ng exposes decoded Remote Play frames to the PC before drawing. An owned PC output is physically outside that PS5-origin source. A normally paired session and decoded marker test are pending. [Live interface review](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#live-frame-interface-identified)
 
 - The coding agent transfers each verified test package from the shared PC to the owner's PS5 over BFpilot and verifies readback and permissions. Keep the package on the PC. The owner controls ShadowMountPlus registration, manual launch and hands-on testing.
