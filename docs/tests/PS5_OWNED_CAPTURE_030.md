@@ -19,7 +19,7 @@ The agent recovered the complete four-segment DUSK log and two RESULTS images. T
 | Segment | Duration | Submitted/s | VideoOut observed/s | Observed / submitted |
 |---|---:|---:|---:|---:|
 | LSFG | 19.591 s | 59.517 | 59.683 | 1164 / 1166 |
-| Originals only | 33.238 s | 29.996 | 29.985 | 996 / 997 |
+| Originals only | 33.237 s | 29.996 | 29.985 | 996 / 997 |
 | LSFG | 23.298 s | 59.577 | 59.638 | 1385 / 1388 |
 | LSFG restart | 0.931 s | 57.980 | 60.221 | 52 / 54 |
 
