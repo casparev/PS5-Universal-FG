@@ -55,6 +55,12 @@ The pinned PS5_Vulkan checkout provides the broker client build recipe and a sta
 
 The minimal eligible cooperative test needs a documented way to start a producer owned by the test and give it the broker endpoint within the same title lifecycle, using the existing permissions and resource budget. Once available, the producer publishes marked BGRA frames. The owner saves a stable page snapshot, passes an original through to its own presenter with an output-only marker, and observes its VideoOut argument. Compare page sequence, the source marker and the independently observed output marker. Stop the producer and verify that the owner releases the endpoint. This proves cooperative in-title acquisition and present. It leaves access to separately launched titles and simultaneous presentation outside the owner unresolved. No suitable native launch setup was established by this review.
 
+### Standard POSIX launch control
+
+The public SDK pin `611893fc25ef3e138f5bc2c90d829d8b58174cd2` declares `posix_spawn` and its file actions and contains dynamic import stubs for them. The PC control at `build/cooperative-process-check/spawn_probe.c` spawned a copy of its own test executable on WSL, inherited one Unix socket endpoint, received the expected three bytes and reaped the child with `waitpid`. The same source compiled and linked as a generic PS5 SDK ELF with explicit `libSceLibcInternal` linkage. The resulting dynamic table lists `libSceLibcInternal`, `libkernel_web` and `libSceNet`. This was a toolchain check, outside the UFG title's signed package and runtime.
+
+The practical gate stays open. SDK symbols and ELF linkage cannot verify that the native title permits this operation, that a packaged helper can start under its existing permissions, or that its descriptor remains valid on hardware. If a supported native title path is established, the first console test should be a bounded handshake and clean child lifecycle with the owned helper. GPU and display are separate subsequent checks. No ELF was transferred or run on PS5. [Pinned SDK](https://github.com/mihawk-99/PS5_PayloadSDK/tree/611893fc25ef3e138f5bc2c90d829d8b58174cd2)
+
 ## Pinned references
 
 | Path | Context / data | Evidence |

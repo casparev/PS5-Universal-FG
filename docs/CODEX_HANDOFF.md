@@ -21,6 +21,8 @@ The host marker comparer checks whether a dedicated UFG output ID reappears in c
 
 The host analyzer now reads stable BGRA broker snapshots and reports markers with page metadata. The previous PBS viewer endpoint refused a read-only connection. No live stream or console broker snapshot was available. [Host evidence adapter](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#cooperative-host-evidence-adapter)
 
+The POSIX child handoff passed on WSL, and the same control built as a generic PS5 SDK ELF. Process creation and endpoint inheritance inside a native UFG title remain unverified. [Launch control](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#standard-posix-launch-control)
+
 **Live PC candidate.** chiaki-ng exposes decoded Remote Play frames to the PC before drawing. An owned PC output is physically outside that PS5-origin source. A normally paired session and decoded marker test are pending. [Live interface review](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md#live-frame-interface-identified)
 
 - The coding agent transfers each verified test package from the shared PC to the owner's PS5 over BFpilot and verifies readback and permissions. Keep the package on the PC. The owner controls ShadowMountPlus registration, manual launch and hands-on testing.
