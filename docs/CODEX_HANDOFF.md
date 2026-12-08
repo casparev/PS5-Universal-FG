@@ -15,7 +15,8 @@ First planned game God of War Ragnarök PPSA08330 6.006.00 (owner reported), Fav
 - v0.16 hardware evidence shows 27.90 submissions/s at 1.088 ms mean GPU time, with 0 of 16 sampled outputs tying or losing against the repeat baseline. The fourth session stop report was retrieved via BFpilot.
 - v0.17 PPSA99285 restored about 59.95 submissions/s in the longest 1440p LSFG session on the owner's PS5, compared with 27.90 in the v0.16 photo. BFpilot retrieved a log and three RESULTS captures. Three sessions stopped with fresh counters and all 26 sampled outputs beat the repeat baseline. See [Test 020](tests/PS5_LSFG_RENDER_020.md).
 - v0.18 PPSA99286 verified permanent SQUARE A/B control and GPU BLIT on the owner's PS5. Log rates for the last three segments were 59.940, 30.043 and 60.027 submissions/s. All 41 sampled LSFG outputs beat the repeated original baseline. The owner confirmed the A/B behavior visually and with PerfBar. See [Test 021](tests/PS5_LSFG_AB_021.md).
-- Keep v0.18 as the verified live baseline. Next measure completed display flips and evaluate a less controlled homebrew scene using the same A/B control. Track commercial-game access independently.
+- Keep v0.18 as the verified live baseline. v0.19 PPSA99287 adds the layered 1440p scene and TRIANGLE cuts between DUSK and NIGHT. The WSL build `46ff303` passed the host cut/occlusion test and was transferred and verified via BFpilot. Retrieve the next hardware log and captures to assess quality at occlusions, restart after cuts, and the A/B cadence. See [Test 022](tests/PS5_LSFG_SCENES_022.md).
+- Measure completed display flips separately and compare a higher resolution after the complex 1440p scene is verified. Track commercial-game access independently.
 
 ## Previous releases and development branches
 - Stable source before handoff: main fdb070d64efb5571bdde19496314e3dd6afc4773; v0.12 build source e8039d1c9268157e56b79e9f6786db435c4ec65d.
