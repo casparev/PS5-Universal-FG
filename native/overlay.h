@@ -74,7 +74,7 @@ static void ufg_hud_draw(uint32_t *pixels,unsigned w,unsigned h,const UfgHud *s)
     char line[128];
     /* The square moves below this panel; never feed the HUD into the oracle. */
     ufg_rect(pixels,w,h,UFG_HUD_X,UFG_HUD_Y,UFG_HUD_WIDTH,UFG_HUD_HEIGHT,bg);
-    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.25 - READY":s->final==1?"PS5-UFG 0.25 - RESULTS":"PS5-UFG 0.25 - LIVE",white);
+    ufg_text(pixels,w,h,72,65,4,s->final==2?"PS5-UFG 0.26 - READY":s->final==1?"PS5-UFG 0.26 - RESULTS":"PS5-UFG 0.26 - LIVE",white);
     const char *mode=s->fg_bypass?"SOLO ORIGINALI":s->lsfg_live?"LSFG X2":"FG SINTETICO X2";
     ufg_text(pixels,w,h,UFG_HUD_SUMMARY_X,61,5,mode,green);
     if(s->elapsed>0){

@@ -226,6 +226,12 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
     if(present){
         ufg_evidence_open(&evidence);
         ufg_evidence_log(&evidence,lsfg_status);
+        if(lsfg){
+            char source[128];
+            snprintf(source,sizeof(source),"EXTERNAL_SOURCE capture=EXACT lsfg_outputs=4 sha256=%s",
+                     ufg_lsfg_external_digest(lsfg));
+            ufg_evidence_log(&evidence,source);
+        }
         ufg_evidence_log(&evidence,present_path);
         ufg_evidence_log(&evidence,ufg_videoout_start()?"VIDEOOUT_WORKER nominal_sleep_us=4000":"VIDEOOUT_WORKER UNAVAILABLE");
         if(!pad_open())fputs("UFG_PAD_WAITING player0\n",stderr);
@@ -302,7 +308,7 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     snprintf(trace_line,sizeof(trace_line),"VIDEOOUT session=%" PRIu64 " status=N/A",session);
                     ufg_evidence_log(&evidence,trace_line);
                 }
-                FILE *report=fopen("/data/ufg_PPSA99293_performance.log","w");
+                FILE *report=fopen("/data/ufg_PPSA99294_performance.log","w");
                 if(report){
                     int written=fprintf(report,"%s\n",summary);
                     int closed=fclose(report);
@@ -347,8 +353,12 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
             if(!running){
                 if(screen_dirty){
                     if(!stats.pairs){
-                        for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
-                            f[0].pixels[(size_t)y*W+x]=scene(x,y,0);
+                        if(lsfg){
+                            if(!ufg_lsfg_live_read_output(lsfg,f[0].pixels))goto done;
+                        }else{
+                            for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)
+                                f[0].pixels[(size_t)y*W+x]=scene(x,y,0);
+                        }
                         hud=ufg_snapshot(&stats,display.refresh,2);
                     }
                     hud.fg_bypass=!fg_enabled;
@@ -361,7 +371,10 @@ int ufg_midpoint_sequence_mode(const char *shader_path, unsigned pairs, int pres
                     for(uint32_t j=0;j<display.count+1;j++)
                         if(!display_frame(&display,dev,queue,frozen->buffer,W,H))goto done;
                     VK_CHECK(vkQueueWaitIdle(queue));
-                    if(stats.pairs)
+                    if(!stats.pairs && lsfg)
+                        ufg_evidence_log(&evidence,ufg_evidence_frame(&evidence,0,frozen->pixels)
+                                         ? "EXTERNAL_READY_FRAME OK" : "EXTERNAL_READY_FRAME UNAVAILABLE");
+                    else if(stats.pairs)
                         ufg_evidence_log(&evidence,ufg_evidence_frame(&evidence,session,frozen->pixels)
                                          ? "RESULTS_FRAME OK" : "RESULTS_FRAME UNAVAILABLE");
                     screen_dirty=0;

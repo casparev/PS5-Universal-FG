@@ -165,6 +165,8 @@ struct Fixture {
     uint32_t* mapped{};
     VkImage scene_source{};
     VmaAllocation scene_memory{};
+    std::vector<uint8_t> external_source;
+    char source_digest[65]{};
     lsfg::Backend backend;
 
     bool owns_device=true;
@@ -183,7 +185,30 @@ struct Fixture {
         if (owns_device && instance) vkDestroyInstance(instance, nullptr);
     }
     uint32_t pixel(int x,int y,int offset) const {
-        return live_scene ? live_scene->pixel(x,y,offset) : texture_pixel(x,y,offset);
+        if(live_scene)return live_scene->pixel(x,y,offset);
+        if(external_source.empty())return texture_pixel(x,y,offset);
+        constexpr int margin=64;
+        const auto col=x-offset+margin;
+        const auto row_width=static_cast<int>(extent.width)+2*margin;
+        if(col<0 || col>=row_width)throw std::runtime_error("external source translation out of bounds");
+        uint32_t value;
+        std::memcpy(&value,external_source.data()+8+(size_t(y)*row_width+col)*4,sizeof(value));
+        return value;
+    }
+
+    void load_external_source(const char *path) {
+        const size_t expected=8+(size_t(extent.width)+128)*extent.height*4;
+        std::ifstream file(path,std::ios::binary|std::ios::ate);
+        if(!file || file.tellg()!=static_cast<std::streamoff>(expected))
+            throw std::runtime_error("external source missing or has wrong size");
+        external_source.resize(expected);
+        file.seekg(0);
+        if(!file.read(reinterpret_cast<char*>(external_source.data()),expected) ||
+           std::memcmp(external_source.data(),"UFGSRC01",8)!=0)
+            throw std::runtime_error("invalid external source");
+        uint8_t digest[32];
+        ufg_sha256(external_source,digest);
+        for(size_t i=0;i<sizeof(digest);i++)std::snprintf(source_digest+2*i,3,"%02x",digest[i]);
     }
 
     VkDeviceSize bytes() const { return VkDeviceSize(extent.width)*extent.height*4; }
@@ -375,7 +400,7 @@ struct Fixture {
         alloc.usage=VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
         check(vmaCreateImage(allocator,&image,&alloc,&scene_source,&scene_memory,nullptr),"scene source image");
         for(unsigned y=0;y<extent.height;y++)for(unsigned x=0;x<extent.width;x++)
-            mapped[size_t(y)*extent.width+x]=texture_pixel(x,y,24);
+            mapped[size_t(y)*extent.width+x]=pixel(x,y,24);
         check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush capture oracle");
         begin_commands();
         VkImage input=backend.FrameImage();
@@ -388,7 +413,7 @@ struct Fixture {
         record_readback(input);
         finish_commands(true);
         for(unsigned y=0;y<extent.height;y++)for(unsigned x=0;x<extent.width;x++)
-            if(mapped[size_t(y)*extent.width+x]!=texture_pixel(x,y,24))
+            if(mapped[size_t(y)*extent.width+x]!=pixel(x,y,24))
                 throw std::runtime_error("owned image capture mismatch");
         std::puts("UFG_OWNED_CAPTURE_EXACT");
     }
@@ -398,7 +423,7 @@ struct Fixture {
         else {
             for (unsigned y=0;y<extent.height;++y)
                 for (unsigned x=0;x<extent.width;++x)
-                    mapped[size_t(y)*extent.width+x]=texture_pixel(x,y,offset);
+                    mapped[size_t(y)*extent.width+x]=pixel(x,y,offset);
         }
         check(vmaFlushAllocation(allocator,staging_memory,0,bytes()),"flush");
         begin_commands();
@@ -495,11 +520,13 @@ extern "C" const char* ufg_lsfg_native_open(VkInstance instance, VkPhysicalDevic
         fixture.queue=queue;
         fixture.family=family;
         fixture.create_resources(shaders);
+        fixture.load_external_source("/data/ufg-lsfg/PPSA99294-source.rgba");
         fixture.enable_capture();
         run_sessions(fixture);
+        std::vector<uint8_t>().swap(fixture.external_source);
         fixture.create_timing(bits,period);
         *result=live.release();
-        return "PASS - 4 OUTPUTS / CAPTURE EXACT";
+        return "PASS - EXTERNAL SOURCE / 4 OUTPUTS";
     } catch (const std::exception& e) {
         std::fprintf(stderr,"UFG_LSFG_FAIL %s\n",e.what());
         return "FAIL - SEE LOG";
@@ -572,6 +599,9 @@ extern "C" VkImage ufg_lsfg_live_output(UfgLsfgLive* live) {
 }
 extern "C" double ufg_lsfg_capture_ms(UfgLsfgLive* live) {
     return live->fixture.capture_ms;
+}
+extern "C" const char* ufg_lsfg_external_digest(UfgLsfgLive* live) {
+    return live->fixture.source_digest;
 }
 
 extern "C" int ufg_lsfg_live_read_output(UfgLsfgLive* live,uint32_t* output) {
