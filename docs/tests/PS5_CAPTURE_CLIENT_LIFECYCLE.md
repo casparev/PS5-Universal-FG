@@ -15,3 +15,13 @@ If the log ends, use the console's normal app status to distinguish closure
 from an unobserved interruption. Exclude runs lacking a foreground baseline.
 Close from the PS menu. Native network and decoded-frame access remain
 separate gates. No hardware evidence yet.
+
+## Build and transfer
+
+Source `25d7dae` passed the 55 Python tests and six CTest checks. WSL
+produced the native executable and both private archives using the pinned
+SDK and runtime. App ZIP SHA-256
+`03581bb542eaba232aae4d564aa5a7579ff264464a93c27499a8d33b5e66ead3`.
+BFpilot verified the readback and modes for all 26 files and six directories
+under the new title. The app ZIP and corresponding source are on the PC in
+`build/v034-local/package`. Hardware launch and switch interval are pending.
