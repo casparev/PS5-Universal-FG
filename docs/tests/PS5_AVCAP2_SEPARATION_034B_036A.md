@@ -152,6 +152,29 @@ its own console's game stream during foreground gameplay. Same-console
 capture remains unverified. [ProsperoSunshine firmware matrix](https://github.com/Darkatek7/ProsperoSunshine#what-is-verified) ·
 [Pulsar connection model](https://pulsardesk.com/docs/en)
 
+### Pre-composition image access
+
+AMD documents `HUDLessColor` as an image provided by the renderer to
+frame generation. This demonstrates the producer-side integration model.
+It supplies no cross-title capture interface. Reinspection of the local
+pinned PS5 Mesa winsys confirmed `has_external_fd = false`. Even a driver
+with external-memory support would require the producer to export an image
+and define when a consumer can read and release it. Glint on 13.60 is
+another encoded H.264 consumer. Streaming service internals and display
+scanout capture do not establish an export before composition.
+[AMD FSR3 integration](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-interpolation/) ·
+[Pinned driver evidence](PS5_EXTERNAL_SOURCE_031.md) ·
+[Glint data flow](https://github.com/hobby-lc/Glint#how-it-works)
+
+**Decision:** no qualifying live export from an unmodified commercial game
+was identified. A candidate qualifies by delivering advancing image IDs,
+pixel format and a completion/reuse contract from a consenting producer.
+The smallest validation reads those IDs before composition and puts a
+distinct marker on the final image only. A positive control must confirm
+that the capture can read that marker when the producer deliberately
+places it in the source image. Compare the source and final image during
+the same interval. A cooperative pass only covers the tested producer.
+
 Search for supported/authorized interfaces with explicit source/layer
 selection, image ownership, lifetime, color format and synchronization.
 Do not treat guessed symbols, privilege changes, memory offsets, masks
