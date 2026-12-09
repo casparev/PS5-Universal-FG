@@ -25,3 +25,12 @@ SDK and runtime. App ZIP SHA-256
 BFpilot verified the readback and modes for all 26 files and six directories
 under the new title. The app ZIP and corresponding source are on the PC in
 `build/v034-local/package`. Hardware launch and switch interval are pending.
+
+## First console log
+
+BFpilot retrieved `PPSA99302-1796805375-0.log`. Its first observed stable
+snapshot had six samples over 10.007 seconds, followed by no additional
+writes on successive polls. Snapshot SHA-256
+`c7db6339b063e33bb2c039e8b800aa310f522dfc018992583dab01bedf42a195`.
+This verifies the logging baseline. The switch interval and whether the
+same process resumed remain to be correlated with the manual test.
