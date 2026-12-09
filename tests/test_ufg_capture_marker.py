@@ -1,9 +1,12 @@
 import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 from tools.ufg_capture_marker import (
     BROKER_HEADER, BROKER_HEADER_BYTES, BROKER_MAGIC, BROKER_PAGE_BYTES, MarkerStats,
-    attach_clip_timestamps, compare_feedback, compare_session, decode_marker, report_broker_pages, report_nv12,
+    attach_clip_timestamps, compare_feedback, compare_raw_pair, compare_session, decode_marker,
+    report_broker_pages, report_nv12,
 )
 
 
@@ -23,6 +26,39 @@ def fixture(frame_id, kind=0, black=16, white=235):
 
 
 class MarkerTests(unittest.TestCase):
+    def test_raw_pair_requires_two_consecutive_originals_in_one_session(self):
+        stride = 2560 * 4 + 16
+        log = "UFG_CONTINUOUS_STOP session=1 real=4 generated=0 frame_id_first=11 frame_id_last=14 frame_order=O"
+
+        def raw(frame_id, kind=0):
+            image = bytearray(stride * 1440)
+            for row in range(2):
+                for col in range(35):
+                    bit = col if col < 2 else ((kind >> row) & 1 if col == 2
+                                               else (frame_id >> (32 * row + col - 3)) & 1)
+                    pixel = bytes([255 if bit else 0] * 3 + [255])
+                    for y in range(106 + row * 18, 106 + (row + 1) * 18):
+                        start = y * stride + (1300 + col * 18) * 4
+                        image[start:start + 72] = pixel * 18
+            return image
+
+        with TemporaryDirectory() as directory:
+            first, second = [Path(directory) / f"{index}.bgra" for index in range(2)]
+            first.write_bytes(raw(12))
+            second.write_bytes(raw(13))
+            result = compare_raw_pair([first, second], stride, log, 1)
+            self.assertEqual(result["raw_pair"], "CONSECUTIVE_ORIGINALS")
+            self.assertEqual(result["marker_ids"], [12, 13])
+            self.assertIsNone(result["observed_original_advances_per_second"])
+            for frame_id, kind in ((12, 0), (11, 0), (14, 0), (13, 1)):
+                with self.subTest(frame_id=frame_id, kind=kind):
+                    second.write_bytes(raw(frame_id, kind))
+                    self.assertEqual(compare_raw_pair([first, second], stride, log, 1)["raw_pair"], "REJECTED")
+            for invalid in (b"short", raw(13) + b"x"):
+                second.write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError, "expected exactly"):
+                    compare_raw_pair([first, second], stride, log, 1)
+
     def test_broker_snapshot_decodes_padded_bgra_and_rejects_unfinished_pages(self):
         stride = 1920 * 4 + 4
         pixels = fixture(0xBEEF000000000001, kind=2)

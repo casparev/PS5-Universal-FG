@@ -58,6 +58,16 @@ The local `LIBS_FROM_PS5` directory contains 45 distinct ELF64 little-endian mod
 
 The expanded collection adds no verified consumer for the raw original frames. The acquisition candidate remains the VideoOutSecondary and Avcap2 boundary. This review covered ELF metadata and public sources. It produced no new console measurement.
 
+### Raw two-frame control on the PC
+
+The existing marker tool accepts two ordered, full-screen, linear 2560×1440 BGRA snapshots plus the producer's completed originals-only log. It accepts a declared byte stride for padded rows. A pass requires two readable original markers with consecutive increasing IDs inside the same source session. Duplicate, reversed, skipped or generated IDs fail. Truncated and oversized snapshots are rejected.
+
+```sh
+python -m tools.ufg_capture_marker --raw-pair first.bgra second.bgra --source-log producer.log --session 1
+```
+
+The pair check validates supplied pixels. Source identity, timing, image lifetime and foreground coexistence still require evidence from the provider and the PS5. Host controls use synthetic images at the native marker geometry.
+
 ### Two-day decision plan
 
 1. **Day one, identify the provider.** The public source and title review above is complete. The remaining platform question belongs with PlayStation Partners' Tools and Middleware program. Prepared question for the technical channel: “On a retail PS5, can a local middleware client acquire successive uncompressed color images of a separate, unmodified foreground title with the user's consent, before system overlays and video encoding? If supported, which execution context remains scheduled while the title retains input, which SDK interface supplies the image, and how does the client wait for completion and release it? Is this available on retail firmware 13.60 or restricted to development hardware?” A sample or public contract identifying those operations would also resolve the documentation dependency. The inquiry is drafted and unsent. Partner onboarding and response times are external dependencies. [PlayStation Partners](https://partners.playstation.net/) · [SIE developer support and documentation](https://sonyinteractive.com/en/news/blog/showing-your-game-to-playstation/)

@@ -1,4 +1,4 @@
-"""Decode the v0.22 owned-title marker from 1080p NV12 and BGRA images."""
+"""Decode the v0.22 owned-title marker from NV12 and raw BGRA images."""
 import argparse
 import json
 import math
@@ -16,11 +16,13 @@ BROKER_MAGIC = 0x50574652
 BROKER_HEADER = struct.Struct("<IIIIIiiIQ")
 
 
-def decode_marker(frame, *, bgra_stride=None):
-    """Fixed full-screen 1440p -> 1080p scaling only; no speculative OCR."""
+def decode_marker(frame, *, bgra_stride=None, width=WIDTH, height=HEIGHT):
+    """Read the marker in fullscreen 1440p or its full-screen 1080p scaling."""
+    if bgra_stride is None and (width, height) != (WIDTH, HEIGHT):
+        return None
     if bgra_stride is None and len(frame) != FRAME_BYTES:
         return None
-    if bgra_stride is not None and (bgra_stride < WIDTH * 4 or len(frame) < HEIGHT * bgra_stride):
+    if bgra_stride is not None and (bgra_stride < width * 4 or len(frame) < height * bgra_stride):
         return None
 
     def luma(x, y):
@@ -34,8 +36,8 @@ def decode_marker(frame, *, bgra_stride=None):
     for row in range(2):
         cells = []
         for col in range(35):
-            x = int((X + (col + 0.5) * CELL) * WIDTH / SOURCE_WIDTH)
-            y = int((Y + (row + 0.5) * CELL) * HEIGHT / SOURCE_HEIGHT)
+            x = int((X + (col + 0.5) * CELL) * width / SOURCE_WIDTH)
+            y = int((Y + (row + 0.5) * CELL) * height / SOURCE_HEIGHT)
             patch = [luma(x + dx, y + dy)
                      for dy in (-2, 0, 2) for dx in (-2, 0, 2)]
             cells.append((min(patch), max(patch)))
@@ -64,8 +66,8 @@ class MarkerStats:
         self.records = []
         self.unreadable = 0
 
-    def add(self, sequence, frame, arrival_ns=None, *, bgra_stride=None):
-        marker = decode_marker(frame, bgra_stride=bgra_stride)
+    def add(self, sequence, frame, arrival_ns=None, *, bgra_stride=None, width=WIDTH, height=HEIGHT):
+        marker = decode_marker(frame, bgra_stride=bgra_stride, width=width, height=height)
         if marker is None:
             self.unreadable += 1
         else:
@@ -138,6 +140,29 @@ def report_broker_pages(pages):
         "broker_page_metadata": metadata,
         "source_marker": marker.report(),
     }
+
+
+def compare_raw_pair(paths, stride, log_text, session):
+    """Verify two raw 1440p BGRA snapshots against an originals-only session."""
+    if len(paths) != 2:
+        raise ValueError("two raw snapshots required")
+    if stride < SOURCE_WIDTH * 4 or stride % 4:
+        raise ValueError("unsupported byte stride for 1440p BGRA")
+    frame_bytes = stride * SOURCE_HEIGHT
+    stats = MarkerStats()
+    for index, path in enumerate(paths):
+        with path.open("rb") as stream:
+            frame = stream.read(frame_bytes + 1)
+        if len(frame) != frame_bytes:
+            raise ValueError(f"{path.name}: expected exactly {frame_bytes} bytes")
+        stats.add(index, frame, bgra_stride=stride, width=SOURCE_WIDTH, height=SOURCE_HEIGHT)
+    marker = stats.report()
+    report = {"transport_valid": True, "complete_wire_frames": 2, "source_marker": marker}
+    result = compare_session(report, log_text, session)
+    verified = result["id_correlation"] == "CONSISTENT" and marker["forward_original_id_gaps"] == 0
+    result["raw_pair"] = "CONSECUTIVE_ORIGINALS" if verified else "REJECTED"
+    result["marker_ids"] = [record["frame_id"] for record in marker["records"]]
+    return result
 
 
 def read_broker_pages(paths):
@@ -258,14 +283,26 @@ def main():
     mode.add_argument("--broker-page", type=Path, nargs="+", help="local BGRA snapshots copied by the broker owner")
     parser.add_argument("--ffprobe-frames", type=Path, help="per-frame timestamp JSON for the same clip")
     parser.add_argument("--session", type=int)
+    parser.add_argument("--raw-pair", type=Path, nargs=2, metavar=("FIRST", "SECOND"),
+                        help="two linear 2560x1440 BGRA files to compare with --source-log")
+    parser.add_argument("--raw-stride", type=int, help="BGRA row stride in bytes (default: 10240)")
     args = parser.parse_args()
     if (args.source_log is None) != (args.session is None):
         parser.error("--source-log and --session must be supplied together")
-    if (args.report is None) == (args.nv12 is None and args.broker_page is None):
+    if args.raw_pair and (args.source_log is None or args.report is not None):
+        parser.error("--raw-pair requires --source-log and replaces --report")
+    if args.raw_stride is not None and not args.raw_pair:
+        parser.error("--raw-stride requires --raw-pair")
+    if not args.raw_pair and (args.report is None) == (args.nv12 is None and args.broker_page is None):
         parser.error("provide --report for comparison modes or use --nv12 or --broker-page")
     if args.ffprobe_frames and not args.nv12:
         parser.error("--ffprobe-frames requires --nv12")
     try:
+        if args.raw_pair:
+            stride = args.raw_stride if args.raw_stride is not None else SOURCE_WIDTH * 4
+            result = compare_raw_pair(args.raw_pair, stride, args.source_log.read_text(encoding="utf-8"), args.session)
+            print(json.dumps(result, indent=2))
+            return 0 if result["raw_pair"] == "CONSECUTIVE_ORIGINALS" else 2
         if args.broker_page:
             result = report_broker_pages(read_broker_pages(args.broker_page))
             print(json.dumps(result, indent=2))
