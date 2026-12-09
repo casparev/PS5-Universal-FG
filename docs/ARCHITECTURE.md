@@ -8,7 +8,9 @@ The standalone UFG homebrew is the reference for owned image capture, LSFG X2 an
 2. Verify a separate presentation surface with the producer still moving. Compare the actual UFG test pattern on the display and in the captured source before enabling dynamic updates. PBS includes PrefBar, while the owner reported that native recording excludes it. The exact UFG surface remains untested. [Separation evidence](tests/PS5_AVCAP2_SEPARATION_034B_036A.md) · [Stream8 readiness](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md)
 3. Measure GPU coexistence and independent original-only passthrough before LSFG. Keep buffers bounded and preserve frame identity and order. The independent presenter needs the next original before it can emit the interpolated frame. Verify `O0 → G01 → O1 → G12 → O2`, added latency and safe return to native output.
 
-The independent route stays blocked until a supported source and presentation surface are identified. The milestones below describe the earlier standalone work and its original goals.
+The independent route stays blocked until both interfaces are identified and tested. A source may be qualified separately using advancing originals from an owned foreground title. A presentation surface may be qualified separately using numbered images while the foreground title retains input and keeps rendering. Once both are available, test the actual source and surface together with a distinct output marker and a positive capture control. Only a passing overlap test advances to timed original-only passthrough. [Source status](tests/PS5_CAPTURE_PATH_COMPARISON_036C.md) · [Surface status](tests/PS5_PROGRAMMABLE_SURFACE_044.md)
+
+The milestones below describe the earlier standalone work and its original goals.
 
 ## Original prototype plan
 

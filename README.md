@@ -4,7 +4,7 @@ Experimental research project aiming to enable automatic, game-independent frame
 
 ## Current research status
 
-LSFG X2 and title-owned VideoOut observations have been verified in the standalone UFG homebrew on the owner's PS5 Slim 13.60. The current research tests whether UFG can acquire frames from an independent producer and present its own sequence while that producer continues running. The owner observed that PBS includes PrefBar in its H.264 stream and that native recording omitted it while it remained visible on the TV. Stream8 readiness, access to local image resources and independent presentation remain unresolved. No commercial-game frame generation is validated. [Current handoff](docs/CODEX_HANDOFF.md) · [Capture comparison](docs/tests/PS5_CAPTURE_PATH_COMPARISON_036C.md)
+LSFG X2 is verified in the standalone UFG homebrew on the owner's PS5 Slim 13.60. The capture and presentation work remains blocked on two interfaces. UFG needs access to a live frame stream from an independent producer and a programmable presentation surface that the producer can coexist with. Neither interface has been qualified on this console. The saved-recording experiment is closed. [Current handoff](docs/CODEX_HANDOFF.md) · [Capture comparison](docs/tests/PS5_CAPTURE_PATH_COMPARISON_036C.md) · [Presentation findings](docs/tests/PS5_PROGRAMMABLE_SURFACE_044.md)
 
 ## Goals
 

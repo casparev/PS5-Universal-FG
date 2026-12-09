@@ -1,13 +1,13 @@
 # PS5-UFG — private owner tests
 
-For PS5-UFG Frame Trace v0.20 (PPSA99288), use [Test 025](tests/PS5_FRAME_TRACE_025.md). The coding agent transfers and verifies test builds from the shared PC over BFpilot. The owner controls manual registration and testing. The private Frame Trace ZIP includes the hardware test protocol as `FRAME_TRACE_TEST.md`.
+The coding agent builds and verifies the exact package on the shared PC, transfers it with BFpilot to a fresh title directory, and verifies readback and file modes. The owner controls ShadowMountPlus registration, launch and interactive testing. The coding agent retrieves logs and images. For current status and known-good test evidence, see [the handoff](CODEX_HANDOFF.md).
 
-## PS5-UFG Sequence (v0.9)
+## Historical record — PS5-UFG Sequence (v0.9)
 
 This diagnostic is for the repository owner on their own PS5 Slim 13.60 with Relapse and ShadowMountPlus. Not a public release. The application tests 120 consecutive synthetic 2560x1440 midpoint dispatches and attempts 240 alternating original/generated FIFO presents at a 59.94–60 Hz display mode. It does NOT implement LSFG, commercial-game frame capture, or demonstrate measured 60 FPS scanout. CPU verification and copies can reduce throughput. Notification and klog report submission success only. No game patch, memory reservation change, commercial-game resolution change or loader payload.
 
-## Before use
-- Download both private Actions artifacts (test application and corresponding-source materials). Verify the ZIP and source archive hashes in SHA256SUMS. Keep the application ZIP intact. Run python3 ufg_transfer.py PS5-UFG-PPSA99277.zip in a-Shell with BFpilot active. It verifies checksums, uploads to a fresh folder and sets and rereads actual PS5 file modes. Proceed only after UFG_TRANSFER_OK. Do not manually chmod all files.
+## v0.9 protocol at release
+- The release provided an app ZIP and separate corresponding sources. The transfer helper verified the ZIP checksum, used a fresh folder and verified PS5 file modes.
 - PPSA99277 is a provisional ID, not globally assigned. Check that it is not already present in ShadowMountPlus or the console's installed titles. Never overwrite another app.
 - Use only the already-installed trusted homebrew manager. Close commercial games. Scan the newly transferred title in ShadowMountPlus. Keep the known-working PPSA99276 Compute title intact. Do not send eboot.bin to port 9021.
 - Optional: run tools/ufg_native_log.py from the supplied source repository, on iPhone a-Shell, before manual launch. Requires an existing klog service; no service installation is part of this test.
@@ -21,5 +21,5 @@ Rebuild using the pinned commands in .github/workflows/native-radv.yml and tools
 
 Experimental software, no warranty. Not affiliated with Sony Interactive Entertainment or the upstream authors. No game, firmware or keys supplied.
 
-## Historical two-file handoff (v0.12 onward)
-The build generates a standalone ufg_transfer.py bound to its exact title and ZIP SHA-256. Keep PS5-UFG-<title>.zip intact next to that script in a-Shell Documents. Run python3 ufg_transfer.py without arguments, confirm SI, then scan in ShadowMountPlus after UFG_TRANSFER_OK. No extraction on iPhone, no manual chmod, no previous helper dependency. The full private GitHub artifact retains corresponding source and checksums; keep the source available separately. Hand off only the verified inner ZIP and its matching generated script for installation. The generic repository script still accepts an explicit ZIP argument. Older titles are not overwritten.
+## Package provenance (v0.12 onward)
+The native build generates an app ZIP, its checksums and a matching title-bound transfer helper. Keep the verified app ZIP intact on the PC, with corresponding source available separately. Earlier releases used an a-Shell handoff. Current transfers use BFpilot from the shared PC.

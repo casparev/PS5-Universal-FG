@@ -99,3 +99,42 @@ input focus. No private repository, logs or proprietary files disclosed.
 Issue opened successfully; no maintainer response at creation. No new API
 or implementation established. Test 044 remains BLOCKED pending a supported
 interface. No additional native build or hardware result.
+
+## Consolidated decision
+
+Research from `test/independent-surface-043` through `adc19cc` is now in
+`test/universal-capture-034`. The DualSense observation supports sprite
+exclusion from a saved recording in the owner's session. The recording
+itself was unavailable to inspect, and the owner skipped the PBS comparison.
+The saved-file experiment is closed. [Test 043](PS5_INDEPENDENT_SURFACE_043.md) ·
+[Test 045](PS5_NATIVE_CLIP_AVAILABILITY_045.md)
+
+| Candidate | What the interface provides | Decision for UFG |
+|---|---|---|
+| DualSense Overlay | Project-owned sprite assets and state changes | No external live-image provider contract documented |
+| ProsperoMenu API 1 and Kabuki provider | Menu rows and rate-limited template data | No per-frame image submission with buffer reuse and timing |
+| MihawkOS graphics broker | Cooperating clients supply images to the owner, which holds VideoOut | Cooperative only. The documented desktop/child workflow shares one broker-owned display |
+| Swordpdf `ps5-framegen` | A generator called by an owned Vulkan renderer using the renderer's input and presentation loop | Valid reference for a consenting renderer. Capture and presentation remain the caller's responsibility |
+
+Swordpdf `ps5-mvfg` also documents stock-cadence LSFG for a specific game on
+PS5 Pro. Its in-process design is outside this project's independent route.
+Neither that result nor the cooperative broker qualifies a live source or
+surface for UFG on the owner's Slim. [MihawkOS graphics contract](https://github.com/mihawk-99/PS5_MihawkOS/blob/main/docs/GRAPHICS_PROCESS_BROKER.md) ·
+[Owned Vulkan renderer](https://github.com/Swordpdf/ps5-framegen/blob/main/README.md) ·
+[Game-specific release history](https://github.com/Swordpdf/ps5-mvfg/releases)
+
+**First discriminating test once an interface qualifies.** A live source
+must let UFG recover advancing original IDs from an owned foreground title.
+A programmable surface must visibly advance its own numbered images while
+that title retains input and keeps rendering. Qualify either independently.
+If both work, collect simultaneous source and display evidence for the same
+interval plus a positive marker control in the same capture mode. The test
+passes only if the output marker is visible on the display, the producer
+continues advancing, and the capture excludes that marker with the positive
+control readable. Use the existing Test 043 comparator for the small-marker
+case. Timed passthrough and X2 belong after this result. The current native
+path remains blocked and no console test is scheduled.
+
+Consolidation passed 55 Python tests (including the five dual-marker
+controls), six CTest checks, and five diagnostic shader fixtures on WSL
+CPU Vulkan. No native package or PS5 measurement was produced by those checks.

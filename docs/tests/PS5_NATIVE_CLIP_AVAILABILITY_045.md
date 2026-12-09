@@ -1,6 +1,6 @@
-# Test 045 — native clip availability (ABANDONED)
+# Test 045 — native clip availability (closed)
 
-**Closed by owner decision. Historical diagnostic only. Do not execute or extend.**
+**Closed by owner decision.** The monitor and its fixture tests were removed from the active branch. The results below are retained for provenance. The original implementation is in [commit `1fbe1f6`](https://github.com/casparev/PS5-Universal-FG/commit/1fbe1f6).
 
 Owner requested withdrawal of upstream question; issue 2 was closed and
 title/body replaced with Withdrawn. Permanent deletion unavailable; previous
@@ -14,32 +14,9 @@ live capture interface. It does NOT prove that files cannot grow while
 recording. The PS5 native clip excluded the owner-observed overlay, so
 one bounded check of that particular capture path is justified.
 
-The PC agent can use tools/ufg_native_clip_watch.py via the existing
-authorized BFpilot read-only directory listing interface. First identify
-the exact accessible folder of the owner's new recording using ordinary
-gallery access; do not broaden permissions, search unrelated folders or
-read hidden temporary buffers. If the directory is not accessible, stop.
-No console code or new installation. Do not copy entire growing clips.
-Only name/size of MP4/WebM files in the chosen directory are logged locally.
-Do not commit private recording filenames or raw logs.
-
-Run from repository root on LAN PC:
-    python -m tools.ufg_native_clip_watch "EXACT_OWNER_CAPTURE_FOLDER" --seconds 45 > clip-watch.jsonl
-The operator records actual start and stop relative to the monitor epoch,
-with baseline before start, one recording only, and samples after stop.
-Analyze:
-    python -m tools.ufg_native_clip_watch --analyze clip-watch.jsonl --start ACTUAL_START_S --stop ACTUAL_STOP_S
-
-The command only observes metadata. If the new file is first seen after
-stop, deprioritize this folder/file route for live capture; this is not a
-negative result for all capture APIs. Growth during the recording is only
-a candidate for a subsequent authorized decodability/latency test.
-No live decoding, source timing, independent surface or LSFG demonstrated.
-Avoid further tests on this path if growth is absent or access blocked.
-
-Nine local synthetic unit tests passed (isolated module, not full suite);
-CI and hardware remain unverified at commit time. No console access from
-cloud. Test 044 programmable independent present remains blocked.
+The monitor sampled file names and sizes in a single directory over BFpilot.
+It did not inspect video contents or recurse through title directories.
+Nine synthetic unit tests passed for the isolated historical implementation.
 
 ## 045-iPhone owner evidence — 2026-12-08
 
@@ -50,14 +27,10 @@ SHA-256 computed from actual supplied bytes:
 (13.624–33.099 s), 10 after-stop (41.728–50.959 s).
 All files maps empty, no reported request errors; observed request durations
 14–22 ms. User-confirmed phase boundaries; gaps unobserved.
-Result NO_NEW_FILE_OBSERVED; inconclusive as no positive saved-file control.
-Report omits selected directory, so cannot establish exact monitored path.
-Before repeating, verify the saved clip exists in Media Gallery and identify
-its ordinary authorized accessible folder with a positive control. No
-hidden temporary files, broader permissions, or new native build.
-No live capture or decodability conclusion. No private raw report committed.
-Earlier upstream issue was withdrawn and closed at owner's request;
-no further outreach.
+Result `NO_NEW_FILE_OBSERVED`. The report omits the monitored path and the
+saved file was absent from the sample, leaving no positive control.
+No live capture or decodability conclusion. The private raw report was kept
+out of Git.
 
 ## Final decision — ABANDONED
 
