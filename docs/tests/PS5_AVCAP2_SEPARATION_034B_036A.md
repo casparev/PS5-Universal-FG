@@ -100,6 +100,27 @@ do not weaken the check, adapt kernel offsets or relaunch PSCapture.
 
 ## Next action
 
+### PC live input check
+
+The exact PBS beta.11 revision documents a read-only H.264 media endpoint
+at `GET /video.h264` and a JSON status endpoint at `GET /status.json`.
+From the shared PC the viewer on port 7520 did not accept a connection;
+the existing BFpilot service was reachable. This attempt collected no media.
+[Pinned PBS HTTP contract](https://github.com/seregonwar/PBS-Payload/blob/b45ad67da864476f1c58b4a4f543e7932ea827a5/README.md#http-api)
+
+Once an existing PBS session is reachable, collect roughly 20 seconds of
+the live feed on the PC with v0.22 running in originals-only mode. Retrieve
+the completed source log over BFpilot. Decode to 1920×1080 NV12 with no
+crop or frame-rate conversion, then use the existing marker analyzer to
+compare readable originals against the matching session. Record repeats,
+missing IDs and out-of-order steps separately. Annex B carries no capture
+PTS in this HTTP route. Leave capture cadence unmeasured unless separately
+timed evidence is available. This determines whether the known encoded
+stream can supply advancing originals to a PC client. Native image import,
+pre-composition access and output exclusion remain separate gates.
+
+### Native source options
+
 Search for supported/authorized interfaces with explicit source/layer
 selection, image ownership, lifetime, color format and synchronization.
 Do not treat guessed symbols, privilege changes, memory offsets, masks
