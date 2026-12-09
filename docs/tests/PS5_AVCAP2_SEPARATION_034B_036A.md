@@ -121,6 +121,27 @@ pre-composition access and output exclusion remain separate gates.
 
 ### Native source options
 
+**Native live input remains blocked on access to the producer.** Read-only
+inspection of the installed title SDK at `611893fc25ef3e138f5bc2c90d829d8b58174cd2`
+found a VideoOut API for the caller's registered buffers and flip status.
+The inspected Remote Play stubs cover session control and state; they
+provide no frame-read contract. Sony documents Share Screen for viewers,
+with no local frame API in the published instructions. Stub names alone
+do not establish permission, image layout, synchronization or lifetime.
+[VideoOut header](https://github.com/mihawk-99/PS5_PayloadSDK/blob/611893fc25ef3e138f5bc2c90d829d8b58174cd2/platform/include/ps5platform/videoout.h) ·
+[Sony Share Screen](https://www.playstation.com/en-gb/support/games/ps5-share-screen/)
+
+PS5 homebrew has evidence of local H.264 decoding via `libSceVideodec2`
+from already supplied media. That establishes a decoder candidate if a
+permitted live bitstream becomes available to a local consumer while the
+game keeps running. It establishes neither that consumer lifecycle nor
+direct access to the game's source buffers. The reviewed screenshot
+work provides individual stills and the reviewed recording project
+writes encoded gameplay to storage. Neither provides a continuous local
+frame API for UFG. [Native decoder](https://github.com/MisterTemaki/MediaPlayerClassicPS5#hardware-decoding-hdr-and-surround) ·
+[Screenshot limits](https://github.com/griches/PS5_DevLoop) ·
+[Recorder](https://github.com/Diner0l/BVRE-PS5)
+
 Search for supported/authorized interfaces with explicit source/layer
 selection, image ownership, lifetime, color format and synchronization.
 Do not treat guessed symbols, privilege changes, memory offsets, masks
