@@ -142,6 +142,16 @@ frame API for UFG. [Native decoder](https://github.com/MisterTemaki/MediaPlayerC
 [Screenshot limits](https://github.com/griches/PS5_DevLoop) ·
 [Recorder](https://github.com/Diner0l/BVRE-PS5)
 
+ProsperoSunshine documents an encoded H.264/HEVC network stream into a
+paired Moonlight client. Its firmware matrix lists 13.60 user diagnostics;
+its extended end-to-end measurements were on 13.00. Pulsar documents PS5
+host and client roles across two devices. These provide additional evidence
+for console-origin live video and PS5-side decoding of incoming streams.
+The reviewed documentation gives no example of a local consumer acquiring
+its own console's game stream during foreground gameplay. Same-console
+capture remains unverified. [ProsperoSunshine firmware matrix](https://github.com/Darkatek7/ProsperoSunshine#what-is-verified) ·
+[Pulsar connection model](https://pulsardesk.com/docs/en)
+
 Search for supported/authorized interfaces with explicit source/layer
 selection, image ownership, lifetime, color format and synchronization.
 Do not treat guessed symbols, privilege changes, memory offsets, masks
