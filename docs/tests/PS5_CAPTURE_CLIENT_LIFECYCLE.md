@@ -34,3 +34,15 @@ writes on successive polls. Snapshot SHA-256
 `c7db6339b063e33bb2c039e8b800aa310f522dfc018992583dab01bedf42a195`.
 This verifies the logging baseline. The switch interval and whether the
 same process resumed remain to be correlated with the manual test.
+
+## Owner-confirmed switch
+
+The owner confirmed that another title was opened after the initial
+baseline and that returning to the probe started it from zero. BFpilot
+retrieved a second log, `PPSA99302-1796805451-0.log`, beginning at sample
+zero. The owner also confirmed that starting the probe after the game
+closed the game. This launch route did not support a persistent reader
+alongside the game. The two logs alone do not identify the system's
+process termination event. An ELF filename alone does not establish a
+background lifecycle. The execution context and documented launch model
+determine whether such a process can coexist.
