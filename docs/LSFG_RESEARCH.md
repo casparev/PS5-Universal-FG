@@ -9,6 +9,17 @@ Primary game candidate: God of War Ragnarök PPSA08330 v6.006.00 (owner reported
 - [ps5-framegen](https://github.com/Swordpdf/ps5-framegen) provides a renderer-integrated, image-only optical-flow alternative and a host test approach. This demonstrates homebrew integration, not universal commercial game access.
 - [ps5-mvfg build notes](https://github.com/Swordpdf/ps5-mvfg/blob/v0.9/BUILD.md) describe the GPL-3.0-or-later driver and a separate user-provided Lossless.dll. Verify licensing before any reuse. No upstream code or proprietary assets are copied in this milestone.
 
+## Frame sources in ports, recompilations and emulators
+
+| Project | Where the original frame comes from | What transfers to UFG |
+| --- | --- | --- |
+| ProsperoEden on PS5 | The emulator renders the guest game through its own Vulkan backend and uses Eden's LSFG presentation path. | The closest PS5 reference for presentation and frame pacing with a game renderer that already supplies its images. [PS5 integration](https://github.com/mihawk-99/PS5_ProsperoEden/commit/f107023aacd415df14980ae4c18319291e5b89a0) |
+| Peanuts Native on Android | Its graphics runtime hands the game's already-rendered texture, crop and completion value directly to the presentation thread. | An example of a producer handing an image to LSFG with explicit synchronization. [Presentation call](https://github.com/igawa6/peanuts-native/blob/663e598b3c9381410eae6ba66be1afe7dbf587ce/dm/gfx/vk_android/vka_present.c#L1168-L1181) · [LSFG input contract](https://github.com/igawa6/peanuts-native/blob/663e598b3c9381410eae6ba66be1afe7dbf587ce/dm/gfx/vk_android/vka_framegen.c#L1-L7) |
+| DroidDeck on Android | The app owns the compositor and interpolates Gamescope's final output. | An example of applying LSFG at a display stage shared by several games whose output is supplied to that compositor. [DroidDeck release notes](https://github.com/Droid-Deck/DroidDeck/blob/89d10cd9f5d2af983199858bffdc14e4b8914ff3/docs/releases/0.1.0.md#frame-generation) |
+| AnyPS5 on PC | The ported executable presents through AnyPS5's host runtime. Its F12 screenshot reads from the game's display buffer at its own resolution. | A reference for identifying the game's final image and separating it from viewer scaling. The documented evidence is a PC screenshot. [AnyPS5 usage](https://github.com/boykopovar/AnyPS5/blob/main/docs/user/USAGE.md) |
+
+UFG already packages a pinned PS5 LSFG backend and has measured the image-to-image handoff and presentation with its own image source on PS5. The missing integration for Ragnarök is an authorized producer that supplies successive completed images to UFG on the same retail console while the unmodified game keeps focus. Renderer pacing and synchronization patterns become directly applicable once that interface is established. [Existing hardware result](tests/PS5_OWNED_CAPTURE_030.md#completed-ps5-run) · [Ragnarök test](tests/GOD_OF_WAR_RAGNAROK.md#two-day-decision-plan)
+
 ## Host frame probe v0.1
 
 ```sh
